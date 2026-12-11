@@ -67,6 +67,8 @@ npx vitest run src/replay/engine.test.ts      # one test file
 npx vitest run -t "restores the exact"        # tests matching a name
 ```
 
+Deployment: `.github/workflows/deploy.yml` runs lint, tests and build on every push to `main`, then publishes `dist/` to GitHub Pages at https://gabrielkast.github.io/sudoku-replay-viewer/ (a sub-path, hence the relative base below). A failing lint or test blocks the deployment.
+
 `vite.config.ts` sets `base: './'` so `dist/` works from any static host or sub-path; fetch public assets via `import.meta.env.BASE_URL`, not absolute paths.
 
 ## Code layout

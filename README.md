@@ -2,6 +2,10 @@
 
 Petite application web qui rejoue, étape par étape, la résolution d'un Sudoku décrite dans un fichier JSON. Elle ne résout rien elle-même : elle affiche uniquement la trace fournie.
 
+**En ligne : https://gabrielkast.github.io/sudoku-replay-viewer/**
+
+Ouvrir directement une trace : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-difficile.json
+
 ## Lancer
 
 ```sh
