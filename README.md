@@ -107,3 +107,9 @@ npm test           # tests (Vitest)
 npm run lint       # linter (ESLint)
 npm run typecheck  # vérification des types TypeScript
 ```
+
+## Temps de réalisation
+
+Ce viewer a été développé avec [Claude Code](https://claude.com/claude-code) le 11 décembre 2026, de la première requête (10 h 05) à la dernière (11 h 43), soit **1 h 38 environ**. Cela couvre la première version, les formats 1.1 et 1.2, le chargement par URL, le JSON Schema, le déploiement sur GitHub Pages et la documentation.
+
+Pour donner l'échelle : c'est le temps qu'il a fallu pour remplacer 25 switches du clavier par des switches silencieux tactiles, ce qui a été fait en parallèle pendant toute l'implémentation.
