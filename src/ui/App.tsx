@@ -13,6 +13,7 @@ export function App() {
   const [source, setSource] = useState<string>('');
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [position, setPosition] = useState(0);
+  const [showCandidates, setShowCandidates] = useState(true);
 
   // Address from the page link (?trace=…), read once when the page opens.
   const [initialAddress] = useState(() => traceParam(window.location.search));
@@ -92,7 +93,8 @@ export function App() {
   useEffect(() => {
     if (!trace) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
+      // Leave keys alone while typing an address; buttons, slider and switch keep the shortcuts.
+      if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
       const actions: Record<string, () => void> = {
         ArrowLeft: () => goTo(position - 1),
         ArrowRight: () => goTo(position + 1),
@@ -137,7 +139,19 @@ export function App() {
 
       {trace && grid ? (
         <section className="viewer">
-          <SudokuGrid grid={grid} highlight={current} />
+          <label className="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={showCandidates}
+              onChange={(e) => {
+                setShowCandidates(e.target.checked);
+              }}
+            />
+            <span className="switch-track" aria-hidden="true" />
+            Afficher les candidats
+          </label>
+          <SudokuGrid grid={grid} highlight={current} showCandidates={showCandidates} />
           <Controls position={position} last={lastPosition(trace)} step={current} onGoTo={goTo} />
         </section>
       ) : (

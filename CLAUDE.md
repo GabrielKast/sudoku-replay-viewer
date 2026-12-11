@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a Sudoku resolution and replays it step by step. It is a companion to a separate CSP solver project and is meant to be demoed at a conference (the audience loads a shared JSON file and browses the steps). The full spec (in French) is `sudoku_replay_viewer_prompt.md`.
 
-**The viewer must never contain solving logic.** No solver, no solution search, no constraint propagation, no candidate computation, no puzzle generation, no backend/accounts. Do not adapt an existing Sudoku app; generic UI libraries are fine.
+**The viewer must never contain solving logic.** No solver, no solution search, no constraint propagation, no candidate computation (one user-approved exception for display, see below), no puzzle generation, no backend/accounts. Do not adapt an existing Sudoku app; generic UI libraries are fine.
 
 ## JSON trace format (v1.0, v1.1)
 
@@ -23,7 +23,8 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 
 - `row`/`col` are 0–8; `0` in `puzzle` means an empty cell. Order is the array order.
 - `assign` puts `value` (1–9) in a cell and clears its candidates. `type` may be omitted; it defaults to `assign`.
-- `unassign` (v1.1 only, rejected in a `"1.0"` file) empties a cell (solver backtracking) and shows `candidates` in it: distinct digits 1–9, possibly empty. The viewer displays candidates exactly as the trace gives them and never computes them.
+- `unassign` (v1.1 only, rejected in a `"1.0"` file) empties a cell (solver backtracking) and shows `candidates` in it: distinct digits 1–9, possibly empty.
+- Candidate display (« Afficher les candidats » switch, on by default): an empty cell shows its trace-given candidates; when it has none, the viewer computes the digits absent from its row, column and block in the displayed grid (`src/replay/candidates.ts`). **This is a deliberate exception to the spec's "no candidate computation" rule, decided by the user.** Keep it display-only: it must never place digits, alter the replay, or grow into solving logic.
 - No step may touch a cell given in `puzzle`.
 - Other event kinds (candidate eliminations, contradictions) may come later as new `type` values; don't implement them until asked.
 

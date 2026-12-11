@@ -18,6 +18,8 @@ Trois façons de charger une trace :
 
 Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/norvig-difficile.json`) désigne un fichier servi avec l'application.
 
+Le switch « Afficher les candidats » (activé par défaut) montre, dans chaque case vide, les candidats donnés par la trace. Si elle n'en donne pas, le viewer affiche les chiffres absents de la ligne, de la colonne et du bloc de la case.
+
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End).
 
 Version statique : `npm run build` produit `dist/`, à servir avec n'importe quel serveur statique (`npm run preview` par exemple).

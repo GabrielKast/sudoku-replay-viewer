@@ -9,11 +9,12 @@
   --placed: #2155c4;
   --current-bg: #ffe9a8;
   --unassign-bg: #f9d3d3;
-  --candidate: #6b6b70;
+  --candidate: #a3a3aa;
   --accent: #2155c4;
   --error-bg: #fdecec;
   --error-fg: #9b1c1c;
-  --cell: min(10vw, 56px);
+  /* Fits 9 cells + borders within the 16px side gutters on a phone; 72px max on larger screens. */
+  --cell: min(calc((100vw - 40px) / 9), 72px);
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -30,7 +31,7 @@
     --placed: #7aa5ff;
     --current-bg: #5a4a12;
     --unassign-bg: #5a2020;
-    --candidate: #9a9aa2;
+    --candidate: #6e6e76;
     --accent: #7aa5ff;
     --error-bg: #3a1818;
     --error-fg: #ffb4b4;
@@ -206,8 +207,9 @@ button:disabled {
   grid-template-rows: repeat(3, 1fr);
   width: 100%;
   height: 100%;
-  padding: 2px;
-  font-size: calc(var(--cell) * 0.22);
+  padding: 1px 3px;
+  font-size: calc(var(--cell) * 0.24);
+  font-weight: 400;
   line-height: 1;
   color: var(--candidate);
 }
@@ -216,6 +218,56 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The checkbox stays in the page (focus, keyboard, screen readers) but is drawn as a switch. */
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.switch-track {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--line-thin);
+  transition: background 0.15s;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(18px);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .controls {
