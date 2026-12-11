@@ -34,7 +34,9 @@ Pour ouvrir une trace à une étape précise, ajoutez `&step=<numéro>` au lien,
 
 Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/norvig-difficile.json`) désigne un fichier servi avec l'application.
 
-Le switch « Afficher les candidats » (activé par défaut) montre, dans chaque case vide, les chiffres absents de sa ligne, de sa colonne et de son bloc, réduits aux candidats donnés par la trace quand elle en donne.
+Le switch « Afficher les candidats » (activé par défaut) montre les candidats de chaque case vide :
+- si la trace n'a pas donné de liste pour la case, les chiffres absents de sa ligne, de sa colonne et de son bloc ;
+- si elle en a donné une, cette liste telle quelle (version 1 de l'affichage, par défaut). Voir la question ouverte plus bas sur la version 2.
 
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End).
 
@@ -88,6 +90,15 @@ https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json
 
 - Le schéma vérifie la structure. Deux règles dépendent d'autres parties du fichier et ne sont vérifiées que par le viewer : aucune étape ne doit viser une case donnée dans `puzzle`, et une étape de candidats ne doit viser qu'une case vide à ce moment.
 - Le schéma refuse les champs inconnus, pour signaler les fautes de frappe ; le viewer, lui, les ignore.
+
+## Questions ouvertes
+
+- [ ] **Masquer ou non les candidats en conflit (version 1 ou 2 de l'affichage) ?**
+  Exemple : la trace donne à une case les candidats 2, 5, 9, puis un 5 est placé dans la même ligne.
+  - **Version 1 (actuelle, par défaut)** : la case affiche toujours 2, 5, 9 tant que la trace n'envoie pas d'élimination pour cette case. L'écran est juste seulement si le solveur émet aussi les éliminations évidentes (357 au lieu de 17 sur la grille classique avec le solveur de Norvig).
+  - **Version 2** : le viewer masque lui-même le 5, car il est déjà dans la ligne ; la case affiche 2, 9. La trace ne contient plus que les vraies déductions.
+  - Le choix se fait par la constante `MASK_CONFLICTING_CANDIDATES` dans `src/replay/candidates.ts` (`false` = version 1, `true` = version 2).
+  - À savoir : `norvig-difficile.json` a été générée pour la version 2 (`tools/norvig_trace.py --candidates`). Avec la version 1, elle affiche des candidats en conflit avec des chiffres placés.
 
 ## Tests et vérifications
 
