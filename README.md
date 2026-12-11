@@ -11,6 +11,13 @@ npm run dev
 
 Ouvrez l'URL affichée, puis cliquez sur « Charger l'exemple » ou chargez votre propre fichier (bouton ou glisser-déposer).
 
+Trois façons de charger une trace :
+- **un fichier** de ton ordinateur, avec le bouton ou par glisser-déposer. Il est lu par le navigateur, rien n'est envoyé nulle part ;
+- **une adresse** (URL) saisie dans le champ prévu, par exemple un fichier sur GitHub (`https://raw.githubusercontent.com/…/trace.json`) ;
+- **un lien** vers le viewer contenant `?trace=<adresse>` : la trace s'ouvre directement. Après un chargement par adresse, la barre d'adresse du navigateur contient ce lien, prêt à être partagé.
+
+Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/norvig-difficile.json`) désigne un fichier servi avec l'application.
+
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End).
 
 Version statique : `npm run build` produit `dist/`, à servir avec n'importe quel serveur statique (`npm run preview` par exemple).
@@ -36,11 +43,10 @@ Version statique : `npm run build` produit `dist/`, à servir avec n'importe que
 - Les fichiers en version `1.0` (affectations seules) restent acceptés.
 
 Exemples dans `public/examples/` :
-- `example.json` : la grille remplie dans l'ordre de lecture ;
-- `norvig-classique.json` : la même grille, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) ;
+- `example.json` : la grille classique, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) (chargée par « Charger l'exemple ») ;
 - `norvig-difficile.json` : une grille plus difficile, avec les essais ratés et les retours arrière du solveur.
 
-Les deux fichiers `norvig-*` sont produits par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application :
+Ces deux fichiers sont produits par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application :
 
 ```sh
 python3 tools/norvig_trace.py '<grille sur 81 caractères>' sortie.json

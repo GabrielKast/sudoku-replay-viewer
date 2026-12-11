@@ -60,12 +60,34 @@ h1 {
 
 .loader {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+  flex-direction: column;
+  gap: 10px;
   padding: 12px;
   border: 2px dashed var(--line-thin);
   border-radius: 8px;
+}
+
+.loader-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.url-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line-thin);
+  border-radius: 6px;
+  background: var(--grid-bg);
+  color: var(--fg);
+}
+
+.hint.source {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .loader.dragging {
