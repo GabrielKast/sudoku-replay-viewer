@@ -1,10 +1,11 @@
 /**
  * Reading and validating a trace from raw JSON.
  *
- * Validation checks the file's structure only (shapes, ranges, indices).
- * It never checks Sudoku rules: the viewer replays whatever the trace says.
+ * Validation checks the file's structure (shapes, ranges, indices, versions) and
+ * a few replay rules (no step on a given cell; candidate steps only on cells
+ * that are empty at that point). It never checks Sudoku rules.
  */
-import { GRID_SIZE, SUPPORTED_VERSIONS, type Puzzle, type Step, type Trace } from './trace';
+import { GRID_SIZE, SUPPORTED_VERSIONS, type Puzzle, type Step, type StepType, type Trace } from './trace';
 
 export type LoadResult =
   | { readonly ok: true; readonly trace: Trace }
@@ -69,6 +70,22 @@ function validatePuzzle(raw: unknown, errors: string[]): Puzzle | null {
   return valid ? (raw as number[][]) : null;
 }
 
+/** First format version that accepts each step type. */
+const SINCE: Record<StepType, string> = {
+  assign: '1.0',
+  unassign: '1.1',
+  eliminateCandidate: '1.2',
+  restoreCandidate: '1.2',
+};
+
+const isStepType = (t: unknown): t is StepType => typeof t === 'string' && Object.hasOwn(SINCE, t);
+
+/** Whether `version` is at least `min`, by position in SUPPORTED_VERSIONS (unknown versions: no). */
+function atLeast(version: unknown, min: string): boolean {
+  const order = SUPPORTED_VERSIONS as readonly string[];
+  return typeof version === 'string' && order.includes(version) && order.indexOf(version) >= order.indexOf(min);
+}
+
 function validateSteps(
   raw: unknown,
   puzzle: Puzzle | null,
@@ -79,7 +96,11 @@ function validateSteps(
     errors.push('"steps" doit être un tableau.');
     return null;
   }
+  const knownVersion = typeof version === 'string' && (SUPPORTED_VERSIONS as readonly string[]).includes(version);
+  // Cell values as the replay goes, to check rules that depend on earlier steps.
+  const values = puzzle?.map((row) => [...row]) ?? null;
   const steps: Step[] = [];
+
   raw.forEach((s: unknown, i) => {
     const where = `"steps[${i}]"`;
     if (!isObject(s)) {
@@ -88,12 +109,13 @@ function validateSteps(
     }
     // v1.0 files may omit "type"; an absent type means an assignment.
     const type = s.type ?? 'assign';
-    if (type !== 'assign' && type !== 'unassign') {
+    if (!isStepType(type)) {
       errors.push(`${where} : type d'étape ${JSON.stringify(type)} non pris en charge.`);
       return;
     }
-    if (type === 'unassign' && version === '1.0') {
-      errors.push(`${where} : le type "unassign" demande la version "1.1".`);
+    // An unknown version is already reported; only check types against a known one.
+    if (knownVersion && !atLeast(version, SINCE[type])) {
+      errors.push(`${where} : le type "${type}" demande la version "${SINCE[type]}" ou plus.`);
       return;
     }
 
@@ -108,10 +130,8 @@ function validateSteps(
       ok = false;
     }
     const value = type === 'assign' ? validateValue(s.value, where, errors) : null;
-    const candidates = type === 'unassign' ? validateCandidates(s.candidates, where, errors) : null;
-    if (!ok || (type === 'assign' && value === null) || (type === 'unassign' && candidates === null)) {
-      return;
-    }
+    const candidates = type === 'assign' ? null : validateCandidates(s.candidates, where, errors);
+    if (!ok || (type === 'assign' ? value === null : candidates === null)) return;
 
     const r = row as number;
     const c = col as number;
@@ -119,11 +139,19 @@ function validateSteps(
       errors.push(`${where} modifie la cellule (${r}, ${c}), qui est une donnée initiale.`);
       return;
     }
-    steps.push(
-      type === 'assign'
-        ? { type, row: r, col: c, value: value as number }
-        : { type, row: r, col: c, candidates: candidates as number[] },
-    );
+    const cellRow = values?.[r];
+    if (cellRow && (type === 'eliminateCandidate' || type === 'restoreCandidate') && cellRow[c] !== 0) {
+      errors.push(`${where} : "${type}" vise la cellule (${r}, ${c}), qui contient un chiffre à ce moment.`);
+      return;
+    }
+
+    if (type === 'assign') {
+      if (cellRow) cellRow[c] = value as number;
+      steps.push({ type, row: r, col: c, value: value as number });
+    } else {
+      if (cellRow && type === 'unassign') cellRow[c] = 0;
+      steps.push({ type, row: r, col: c, candidates: candidates as number[] });
+    }
   });
   return steps;
 }

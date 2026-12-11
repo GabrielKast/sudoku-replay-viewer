@@ -1,13 +1,16 @@
 import type { Step } from '../model/trace';
+import type { CandidateChange } from '../replay/candidates';
 
 interface Props {
   position: number;
   last: number;
   step: Step | null;
+  /** For candidate steps: digits removed or restored. */
+  change: CandidateChange | null;
   onGoTo: (position: number) => void;
 }
 
-export function Controls({ position, last, step, onGoTo }: Props) {
+export function Controls({ position, last, step, change, onGoTo }: Props) {
   const atStart = position === 0;
   const atEnd = position === last;
 
@@ -42,13 +45,13 @@ export function Controls({ position, last, step, onGoTo }: Props) {
         Étape {position} / {last}
       </p>
       <p className="step-info">
-        {describeStep(step)}
+        {describeStep(step, change)}
       </p>
     </div>
   );
 }
 
-function describeStep(step: Step | null): string {
+function describeStep(step: Step | null, change: CandidateChange | null): string {
   if (!step) return 'Grille initiale';
   const where = `Ligne ${String(step.row + 1)}, colonne ${String(step.col + 1)}`;
   switch (step.type) {
@@ -58,5 +61,13 @@ function describeStep(step: Step | null): string {
       return step.candidates.length > 0
         ? `${where} effacée (candidats : ${step.candidates.join(', ')})`
         : `${where} effacée (aucun candidat)`;
+    case 'eliminateCandidate':
+      return `${where} : élimine ${list(change?.removed)} → candidats ${list(step.candidates)}`;
+    case 'restoreCandidate':
+      return `${where} : rétablit ${list(change?.added)} → candidats ${list(step.candidates)}`;
   }
+}
+
+function list(digits: readonly number[] | undefined): string {
+  return digits && digits.length > 0 ? digits.join(', ') : 'aucun';
 }

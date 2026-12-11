@@ -8,15 +8,17 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 
 **The viewer must never contain solving logic.** No solver, no solution search, no constraint propagation, no candidate computation (one user-approved exception for display, see below), no puzzle generation, no backend/accounts. Do not adapt an existing Sudoku app; generic UI libraries are fine.
 
-## JSON trace format (v1.0, v1.1)
+## JSON trace format (v1.0, v1.1, v1.2)
 
 ```json
 {
-  "version": "1.1",
+  "version": "1.2",
   "puzzle": [[5,3,0,0,7,0,0,0,0], ... 9 rows of 9 ints ...],
   "steps": [
     { "type": "assign", "row": 0, "col": 2, "value": 4 },
-    { "type": "unassign", "row": 0, "col": 2, "candidates": [1, 2, 4] }
+    { "type": "unassign", "row": 0, "col": 2, "candidates": [1, 2, 4] },
+    { "type": "eliminateCandidate", "row": 0, "col": 2, "candidates": [1, 4] },
+    { "type": "restoreCandidate", "row": 0, "col": 2, "candidates": [1, 2, 4] }
   ]
 }
 ```
@@ -24,9 +26,10 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 - `row`/`col` are 0–8; `0` in `puzzle` means an empty cell. Order is the array order.
 - `assign` puts `value` (1–9) in a cell and clears its candidates. `type` may be omitted; it defaults to `assign`.
 - `unassign` (v1.1 only, rejected in a `"1.0"` file) empties a cell (solver backtracking) and shows `candidates` in it: distinct digits 1–9, possibly empty.
-- Candidate display (« Afficher les candidats » switch, on by default): an empty cell shows its trace-given candidates; when it has none, the viewer computes the digits absent from its row, column and block in the displayed grid (`src/replay/candidates.ts`). **This is a deliberate exception to the spec's "no candidate computation" rule, decided by the user.** Keep it display-only: it must never place digits, alter the replay, or grow into solving logic.
+- Candidate display (« Afficher les candidats » switch, on by default): an empty cell shows the digits absent from its row, column and block in the displayed grid, narrowed to the trace's own list when it gave one (`src/replay/candidates.ts`; `Cell.candidates` is `null` when the trace said nothing, `[]` when it said "none left"). During a candidate step, the targeted cell shows removed digits struck through in red and restored ones in green (`candidateChange`). **This is a deliberate exception to the spec's "no candidate computation" rule, decided by the user.** Keep it display-only: it must never place digits, alter the replay, or grow into solving logic.
+- `eliminateCandidate` / `restoreCandidate` (v1.2+) set the candidates of a cell **that is empty at that point of the replay** (checked by `loadTrace.ts` while replaying values), without placing a digit. `candidates` is the full list after the step, not a difference; the two names only say whether the list shrinks (solver deduction) or grows back (backtracking). Each step type has a minimum version (`SINCE` in `loadTrace.ts`).
 - No step may touch a cell given in `puzzle`.
-- The format's contract is `public/schema/trace.schema.json` (JSON Schema 2020-12), published on Pages at its `$id`. **Any format change must update the schema, `loadTrace.ts` and the docs together.** `src/model/schema.test.ts` checks every example against the schema and runs the same valid/invalid cases through both validators. Two differences are intended and tested: only the viewer rejects steps on given cells (cross-field rule), and only the schema rejects unknown fields (the viewer ignores them).
+- The format's contract is `public/schema/trace.schema.json` (JSON Schema 2020-12), published on Pages at its `$id`. **Any format change must update the schema, `loadTrace.ts` and the docs together.** `src/model/schema.test.ts` checks every example against the schema and runs the same valid/invalid cases through both validators. Three differences are intended and tested: only the viewer rejects steps on given cells and candidate steps on a cell holding a digit (rules that cross fields or depend on earlier steps), and only the schema rejects unknown fields (the viewer ignores them).
 - Other event kinds (candidate eliminations, contradictions) may come later as new `type` values; don't implement them until asked.
 
 ## Architecture rules
@@ -79,13 +82,13 @@ The four layers above map to directories; imports only go downward (ui → repla
 - `src/model/trace.ts`: types only. `Step` is a union discriminated on `type`; add new event kinds there.
 - `src/model/loadTrace.ts`: `loadTraceFromText` / `validateTrace` return a `LoadResult` that is either a valid `Trace` or the full list of errors (French, shown to the user). A missing step `type` defaults to `'assign'`. It also rejects steps that write to a given cell. It checks structure only, never Sudoku rules.
 - `src/replay/engine.ts`: pure functions. `gridAt(trace, n)` rebuilds the grid from the puzzle each time (fine at 81 cells). `applyStep` switches on `step.type`, so new event kinds get a compile error until handled there. `Cell.given` separates puzzle cells from placed ones.
-- `src/model/traceUrl.ts`: pure helpers for loading by address: reading `?trace=`, resolving relative addresses against the page (http(s) only), rewriting the page link.
+- `src/model/traceUrl.ts`: pure helpers for page link parameters: `?trace=` (address to load) and `?step=` (step to open at), resolving relative addresses against the page (http(s) only), rewriting the link.
 - `src/ui/`: React components. `App` holds the only state (trace, position, loading) and handles keyboard shortcuts (←/→/Home/End). UI text is in French.
-- Three ways in, all ending in `loadTraceFromText`: a local file (read in the browser, never uploaded), an address typed in the URL field, or `?trace=<address>` in the page link (read once on startup). A successful address load writes `?trace=` into the address bar so the link can be shared; a file load removes it. `App` numbers each load and drops a download that finishes after a newer load started. `src/ui/fetchText.ts` turns fetch failures into French messages; the browser cannot tell a CORS refusal from a network error, so the message mentions both.
-- `public/examples/*.json`: example traces, served at runtime; `loadTrace.test.ts` validates every file there. `example.json` (the classic puzzle, loaded by the « Charger l'exemple » button) and `norvig-difficile.json` (with backtracking) were both generated by `tools/norvig_trace.py`.
-- `tools/norvig_trace.py`: Peter Norvig's solver ported to Python 3 (stdlib only) and instrumented to write a v1.1 trace, including failed branches as `unassign` steps. It is a dev tool outside the app: never import it or port its logic into `src/`. Its output is deterministic (peers are iterated in sorted order); it checks its own trace by replaying it. Regenerate the examples with:
+- Three ways in, all ending in `loadTraceFromText`: a local file (read in the browser, never uploaded), an address typed in the URL field, or `?trace=<address>` in the page link (read once on startup). A successful address load writes `?trace=` into the address bar so the link can be shared; a file load removes it. `?step=` is applied (clamped) only to the trace loaded from the initial link, and an effect keeps it in sync with the shown step (absent at step 0), so the link always reopens the current view. `App` numbers each load and drops a download that finishes after a newer load started. `src/ui/fetchText.ts` turns fetch failures into French messages; the browser cannot tell a CORS refusal from a network error, so the message mentions both.
+- `public/examples/*.json`: example traces, served at runtime; `loadTrace.test.ts` validates every file there. `example.json` (the classic puzzle, v1.1, loaded by the « Charger l'exemple » button) and `norvig-difficile.json` (v1.2: backtracking and candidate steps) were both generated by `tools/norvig_trace.py`.
+- `tools/norvig_trace.py`: Peter Norvig's solver ported to Python 3 (stdlib only) and instrumented to write a v1.1 trace, including failed branches as `unassign` steps. It is a dev tool outside the app: never import it or port its logic into `src/`. Its output is deterministic (peers are iterated in sorted order); it checks its own trace by replaying it. With `--candidates` it also writes candidate steps (v1.2), only when they change what the viewer shows: its `Shown` class mirrors `displayCandidates`, so the two must stay in sync. Regenerate the examples with:
 
   ```sh
   python3 tools/norvig_trace.py '530070000600195000098000060800060003400803001700020006060000280000419005000080079' public/examples/example.json
-  python3 tools/norvig_trace.py '4.....8.5.3..........7......2.....6.....8.4......1.......6.3.7.5..2.....1.4......' public/examples/norvig-difficile.json
+  python3 tools/norvig_trace.py --candidates '4.....8.5.3..........7......2.....6.....8.4......1.......6.3.7.5..2.....1.4......' public/examples/norvig-difficile.json
   ```

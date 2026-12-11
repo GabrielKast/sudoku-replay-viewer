@@ -89,6 +89,47 @@ describe('unassign steps', () => {
   });
 });
 
+describe('candidate steps (v1.2)', () => {
+  const v = (version: string, steps: unknown[]) => ({ ...valid(), version, steps });
+  const elim = (candidates: unknown) => ({ type: 'eliminateCandidate', row: 0, col: 2, candidates });
+
+  it('accepts eliminateCandidate and restoreCandidate in 1.2, with sorted candidates', () => {
+    const r = validateTrace(v('1.2', [elim([4, 1]), { type: 'restoreCandidate', row: 0, col: 2, candidates: [1, 4, 9] }]));
+    expect(r.ok ? r.trace.steps : r.errors).toEqual([
+      { type: 'eliminateCandidate', row: 0, col: 2, candidates: [1, 4] },
+      { type: 'restoreCandidate', row: 0, col: 2, candidates: [1, 4, 9] },
+    ]);
+  });
+
+  it('accepts an empty candidate list (dead end)', () => {
+    expect(validateTrace(v('1.2', [elim([])])).ok).toBe(true);
+  });
+
+  it('rejects candidate steps before 1.2, and unassign in 1.0', () => {
+    expect(errorsOf(v('1.1', [elim([1])]))[0]).toMatch(/"1\.2"/);
+    expect(errorsOf(v('1.0', [{ type: 'unassign', row: 0, col: 2, candidates: [1] }]))[0]).toMatch(/"1\.1"/);
+  });
+
+  it('accepts unassign in 1.2', () => {
+    expect(validateTrace(v('1.2', [{ type: 'unassign', row: 0, col: 2, candidates: [1] }])).ok).toBe(true);
+  });
+
+  it('rejects a candidate step on a cell holding a digit at that point', () => {
+    const errs = errorsOf(v('1.2', [{ row: 0, col: 2, value: 4 }, elim([1])]));
+    expect(errs[0]).toMatch(/steps\[1\].*contient un chiffre/);
+  });
+
+  it('accepts it again once the digit is unassigned', () => {
+    const steps = [{ row: 0, col: 2, value: 4 }, { type: 'unassign', row: 0, col: 2, candidates: [1, 4] }, elim([1])];
+    expect(validateTrace(v('1.2', steps)).ok).toBe(true);
+  });
+
+  it('rejects candidate steps without valid candidates', () => {
+    expect(errorsOf(v('1.2', [{ type: 'eliminateCandidate', row: 0, col: 2 }]))[0]).toMatch(/candidates/);
+    expect(errorsOf(v('1.2', [elim([2, 2])]))[0]).toMatch(/doublons/);
+  });
+});
+
 describe('loadTraceFromText', () => {
   it('reports invalid JSON', () => {
     const r = loadTraceFromText('{ not json');

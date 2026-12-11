@@ -2,9 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json",
   "title": "Sudoku resolution trace",
-  "description": "A Sudoku puzzle and the ordered steps of its resolution, replayed by Sudoku Replay Viewer. Version 1.0 has assignments only; 1.1 adds \"unassign\" (backtracking). Rule not expressible here, also enforced by the viewer: no step may target a cell that is non-zero in \"puzzle\".",
+  "description": "A Sudoku puzzle and the ordered steps of its resolution, replayed by Sudoku Replay Viewer. Version 1.0 has assignments only; 1.1 adds \"unassign\" (backtracking); 1.2 adds \"eliminateCandidate\" and \"restoreCandidate\". Rules not expressible here, also enforced by the viewer: no step may target a cell that is non-zero in \"puzzle\", and candidate steps may only target a cell that is empty at that point of the replay.",
   "type": "object",
-  "required": ["version", "puzzle", "steps"],
+  "required": [
+    "version",
+    "puzzle",
+    "steps"
+  ],
   "properties": {
     "$schema": {
       "description": "Optional link to this schema, for editor completion and validation.",
@@ -12,7 +16,11 @@
     },
     "version": {
       "description": "Format version.",
-      "enum": ["1.0", "1.1"]
+      "enum": [
+        "1.0",
+        "1.1",
+        "1.2"
+      ]
     },
     "puzzle": {
       "description": "Initial grid: 9 rows of 9 digits, indexed puzzle[row][col]. 0 is an empty cell.",
@@ -23,24 +31,67 @@
         "type": "array",
         "minItems": 9,
         "maxItems": 9,
-        "items": { "type": "integer", "minimum": 0, "maximum": 9 }
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        }
       }
     },
     "steps": {
       "description": "Resolution steps, in order.",
       "type": "array",
-      "items": { "$ref": "#/$defs/step" }
+      "items": {
+        "$ref": "#/$defs/step"
+      }
     }
   },
   "additionalProperties": false,
-  "if": {
-    "properties": { "version": { "const": "1.0" } }
-  },
-  "then": {
-    "properties": {
-      "steps": { "items": { "$ref": "#/$defs/assignStep" } }
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "const": "1.0"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/assignStep"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "const": "1.1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "steps": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/assignStep"
+                },
+                {
+                  "$ref": "#/$defs/unassignStep"
+                }
+              ]
+            }
+          }
+        }
+      }
     }
-  },
+  ],
   "$defs": {
     "index": {
       "description": "Row or column index, 0 to 8.",
@@ -54,34 +105,101 @@
       "maximum": 9
     },
     "step": {
-      "oneOf": [{ "$ref": "#/$defs/assignStep" }, { "$ref": "#/$defs/unassignStep" }]
+      "oneOf": [
+        {
+          "$ref": "#/$defs/assignStep"
+        },
+        {
+          "$ref": "#/$defs/unassignStep"
+        },
+        {
+          "$ref": "#/$defs/candidatesStep"
+        }
+      ]
     },
     "assignStep": {
       "description": "Puts a digit in an empty cell. \"type\" may be omitted.",
       "type": "object",
-      "required": ["row", "col", "value"],
+      "required": [
+        "row",
+        "col",
+        "value"
+      ],
       "properties": {
-        "type": { "const": "assign" },
-        "row": { "$ref": "#/$defs/index" },
-        "col": { "$ref": "#/$defs/index" },
-        "value": { "$ref": "#/$defs/digit" }
+        "type": {
+          "const": "assign"
+        },
+        "row": {
+          "$ref": "#/$defs/index"
+        },
+        "col": {
+          "$ref": "#/$defs/index"
+        },
+        "value": {
+          "$ref": "#/$defs/digit"
+        }
       },
       "additionalProperties": false
     },
     "unassignStep": {
       "description": "Version 1.1. Empties a cell (backtracking) and shows the given candidates in it.",
       "type": "object",
-      "required": ["type", "row", "col", "candidates"],
+      "required": [
+        "type",
+        "row",
+        "col",
+        "candidates"
+      ],
       "properties": {
-        "type": { "const": "unassign" },
-        "row": { "$ref": "#/$defs/index" },
-        "col": { "$ref": "#/$defs/index" },
+        "type": {
+          "const": "unassign"
+        },
+        "row": {
+          "$ref": "#/$defs/index"
+        },
+        "col": {
+          "$ref": "#/$defs/index"
+        },
         "candidates": {
-          "description": "Remaining candidate digits, without duplicates. May be empty.",
-          "type": "array",
-          "uniqueItems": true,
-          "maxItems": 9,
-          "items": { "$ref": "#/$defs/digit" }
+          "$ref": "#/$defs/candidateList",
+          "description": "Remaining candidate digits, without duplicates. May be empty."
+        }
+      },
+      "additionalProperties": false
+    },
+    "candidateList": {
+      "description": "Candidate digits, without duplicates. May be empty.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 9,
+      "items": {
+        "$ref": "#/$defs/digit"
+      }
+    },
+    "candidatesStep": {
+      "description": "Version 1.2. Sets the candidates of an empty cell without placing a digit. \"candidates\" is the full list after the step (not a difference): \"eliminateCandidate\" when it shrinks, \"restoreCandidate\" when it grows back (e.g. on backtracking).",
+      "type": "object",
+      "required": [
+        "type",
+        "row",
+        "col",
+        "candidates"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "eliminateCandidate",
+            "restoreCandidate"
+          ]
+        },
+        "row": {
+          "$ref": "#/$defs/index"
+        },
+        "col": {
+          "$ref": "#/$defs/index"
+        },
+        "candidates": {
+          "$ref": "#/$defs/candidateList"
         }
       },
       "additionalProperties": false

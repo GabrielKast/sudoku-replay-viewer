@@ -1,15 +1,23 @@
 /**
- * Loading a trace from a URL: the `?trace=` page parameter and URL checks.
+ * Page link parameters (`?trace=` to load a trace, `?step=` to open it at a step)
+ * and URL checks.
  *
  * Pure functions only; the actual network request lives in the UI layer.
  */
 
 export const TRACE_PARAM = 'trace';
+export const STEP_PARAM = 'step';
 
 /** The `?trace=` value of a page's query string, or null if absent or blank. */
 export function traceParam(search: string): string | null {
   const value = new URLSearchParams(search).get(TRACE_PARAM)?.trim();
   return value ? value : null;
+}
+
+/** The `?step=` value as a non-negative integer, or null if absent or not one. */
+export function stepParam(search: string): number | null {
+  const value = new URLSearchParams(search).get(STEP_PARAM)?.trim() ?? '';
+  return /^\d+$/.test(value) ? Number(value) : null;
 }
 
 export type UrlResult = { readonly ok: true; readonly url: URL } | { readonly ok: false; readonly error: string };
@@ -32,10 +40,10 @@ export function resolveTraceUrl(raw: string, base: string): UrlResult {
   return { ok: true, url };
 }
 
-/** `href` with its `?trace=` parameter set to `value`, or removed when `value` is null. */
-export function withTraceParam(href: string, value: string | null): string {
+/** `href` with the query parameter `name` set to `value`, or removed when `value` is null. */
+export function withParam(href: string, name: string, value: string | null): string {
   const url = new URL(href);
-  if (value === null) url.searchParams.delete(TRACE_PARAM);
-  else url.searchParams.set(TRACE_PARAM, value);
+  if (value === null) url.searchParams.delete(name);
+  else url.searchParams.set(name, value);
   return url.toString();
 }

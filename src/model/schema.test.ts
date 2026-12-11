@@ -38,6 +38,11 @@ describe('schema and TypeScript validator agree', () => {
     ['v1.1 with unassign', doc('1.1', [{ type: 'unassign', row: 0, col: 2, candidates: [1, 4] }])],
     ['unassign with no candidates', doc('1.1', [{ type: 'unassign', row: 0, col: 2, candidates: [] }])],
     ['no steps', doc('1.0', [])],
+    ['v1.2 with candidate steps', doc('1.2', [
+      { type: 'eliminateCandidate', row: 0, col: 2, candidates: [1, 4] },
+      { type: 'restoreCandidate', row: 0, col: 2, candidates: [] },
+    ])],
+    ['v1.2 with unassign', doc('1.2', [{ type: 'unassign', row: 0, col: 2, candidates: [1] }])],
     ['with a $schema link', doc('1.1', [], { $schema: 'https://example.org/s.json' })],
   ];
   it.each(valid)('both accept: %s', (_, d) => {
@@ -61,6 +66,8 @@ describe('schema and TypeScript validator agree', () => {
     ['unassign without candidates', doc('1.1', [{ type: 'unassign', row: 0, col: 2 }])],
     ['duplicate candidates', doc('1.1', [{ type: 'unassign', row: 0, col: 2, candidates: [3, 3] }])],
     ['candidate 0', doc('1.1', [{ type: 'unassign', row: 0, col: 2, candidates: [0] }])],
+    ['candidate step in v1.1', doc('1.1', [{ type: 'eliminateCandidate', row: 0, col: 2, candidates: [1] }])],
+    ['candidate step without candidates', doc('1.2', [{ type: 'restoreCandidate', row: 0, col: 2 }])],
   ];
   it.each(invalid)('both reject: %s', (_, d) => {
     expect([schemaValid(d), codeValid(d)]).toEqual([false, false]);
@@ -69,6 +76,14 @@ describe('schema and TypeScript validator agree', () => {
   // Intended differences.
   it('only the viewer rejects a step on a given cell (crosses puzzle and steps)', () => {
     const d = doc('1.0', [{ row: 0, col: 0, value: 1 }]);
+    expect([schemaValid(d), codeValid(d)]).toEqual([true, false]);
+  });
+
+  it('only the viewer rejects a candidate step on a cell holding a digit (depends on earlier steps)', () => {
+    const d = doc('1.2', [
+      { row: 0, col: 2, value: 4 },
+      { type: 'eliminateCandidate', row: 0, col: 2, candidates: [1] },
+    ]);
     expect([schemaValid(d), codeValid(d)]).toEqual([true, false]);
   });
 

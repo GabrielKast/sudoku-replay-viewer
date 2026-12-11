@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Trace } from '../model/trace';
-import { displayCandidates, freeDigits } from './candidates';
+import { candidateChange, displayCandidates, freeDigits } from './candidates';
 import { gridAt, initialGrid } from './engine';
 
 // Classic puzzle from the spec.
@@ -53,7 +53,45 @@ describe('displayCandidates', () => {
     expect(displayCandidates(gridAt(trace, 1), 0, 5)).toEqual([2, 6, 8]);
   });
 
-  it("prefers the trace's own candidates", () => {
-    expect(displayCandidates(gridAt(trace, 2), 0, 2)).toEqual([1, 4, 9]);
+  it("narrows the free digits to the trace's own candidates", () => {
+    // Free digits of (0,2) are 1, 2, 4; the trace says 1, 4, 9; 9 conflicts with a placed digit.
+    expect(displayCandidates(gridAt(trace, 2), 0, 2)).toEqual([1, 4]);
+  });
+});
+
+describe('explicit candidates', () => {
+  const trace: Trace = {
+    version: '1.2',
+    puzzle,
+    steps: [
+      { type: 'eliminateCandidate', row: 0, col: 2, candidates: [2] },
+      { type: 'eliminateCandidate', row: 0, col: 2, candidates: [] },
+      { type: 'restoreCandidate', row: 0, col: 2, candidates: [1, 2, 4] },
+    ],
+  };
+
+  it('an empty list from the trace shows no candidates, not the computed ones', () => {
+    expect(displayCandidates(gridAt(trace, 2), 0, 2)).toEqual([]);
+  });
+
+  it('candidateChange reports removed digits, against the computed list on first elimination', () => {
+    // Computed candidates of (0,2) are 1, 2, 4.
+    expect(candidateChange(gridAt(trace, 0), trace.steps[0]!)).toEqual({ removed: [1, 4], added: [] });
+    expect(candidateChange(gridAt(trace, 1), trace.steps[1]!)).toEqual({ removed: [2], added: [] });
+  });
+
+  it('candidateChange reports restored digits', () => {
+    expect(candidateChange(gridAt(trace, 2), trace.steps[2]!)).toEqual({ removed: [], added: [1, 2, 4] });
+  });
+
+  it('candidateChange ignores digits hidden by a placed digit', () => {
+    // 9 is already in the block of (0,2), so restoring it is not shown as "added".
+    const step = { type: 'restoreCandidate' as const, row: 0, col: 2, candidates: [1, 2, 4, 9] };
+    expect(candidateChange(gridAt(trace, 2), step)).toEqual({ removed: [], added: [1, 2, 4] });
+  });
+
+  it('candidateChange is null for other steps', () => {
+    expect(candidateChange(gridAt(trace, 0), { type: 'assign', row: 0, col: 2, value: 4 })).toBeNull();
+    expect(candidateChange(gridAt(trace, 0), null)).toBeNull();
   });
 });

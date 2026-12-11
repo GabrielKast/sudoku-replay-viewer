@@ -4,7 +4,7 @@ Petite application web qui rejoue, étape par étape, la résolution d'un Sudoku
 
 **En ligne : https://gabrielkast.github.io/sudoku-replay-viewer/**
 
-Ouvrir directement une trace : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-difficile.json
+Ouvrir directement une trace : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-difficile.json (à l'étape 7, une élimination de candidat : `&step=7`)
 
 ## Lancer le serveur
 
@@ -30,21 +30,25 @@ Trois façons de charger une trace :
 - **une adresse** (URL) saisie dans le champ prévu, par exemple un fichier sur GitHub (`https://raw.githubusercontent.com/…/trace.json`) ;
 - **un lien** vers le viewer contenant `?trace=<adresse>` : la trace s'ouvre directement. Après un chargement par adresse, la barre d'adresse du navigateur contient ce lien, prêt à être partagé.
 
+Pour ouvrir une trace à une étape précise, ajoutez `&step=<numéro>` au lien, par exemple `?trace=examples/norvig-difficile.json&step=7`. Pendant la navigation, la barre d'adresse suit l'étape affichée : il suffit de copier le lien pour partager le moment exact.
+
 Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/norvig-difficile.json`) désigne un fichier servi avec l'application.
 
-Le switch « Afficher les candidats » (activé par défaut) montre, dans chaque case vide, les candidats donnés par la trace. Si elle n'en donne pas, le viewer affiche les chiffres absents de la ligne, de la colonne et du bloc de la case.
+Le switch « Afficher les candidats » (activé par défaut) montre, dans chaque case vide, les chiffres absents de sa ligne, de sa colonne et de son bloc, réduits aux candidats donnés par la trace quand elle en donne.
 
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End).
 
-## Format JSON (v1.1)
+## Format JSON (v1.2)
 
 ```json
 {
-  "version": "1.1",
+  "version": "1.2",
   "puzzle": [[5, 3, 0, 0, 7, 0, 0, 0, 0], "... 9 lignes de 9 entiers ..."],
   "steps": [
     { "type": "assign", "row": 0, "col": 2, "value": 4 },
-    { "type": "unassign", "row": 0, "col": 2, "candidates": [1, 2, 4] }
+    { "type": "unassign", "row": 0, "col": 2, "candidates": [1, 2, 4] },
+    { "type": "eliminateCandidate", "row": 0, "col": 2, "candidates": [1, 4] },
+    { "type": "restoreCandidate", "row": 0, "col": 2, "candidates": [1, 2, 4] }
   ]
 }
 ```
@@ -53,17 +57,18 @@ Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (
 - `steps` : les étapes, dans l'ordre ; `row` et `col` vont de 0 à 8.
 - `assign` place `value` (de 1 à 9) dans une case. Le champ `type` peut être omis : il vaut alors `assign`.
 - `unassign` vide une case (retour arrière du solveur) et y affiche les `candidates` : des chiffres de 1 à 9, sans doublon, éventuellement aucun. Ce type demande `"version": "1.1"`.
-- Une étape ne peut pas modifier une case donnée dans la grille initiale.
-- Les fichiers en version `1.0` (affectations seules) restent acceptés.
+- `eliminateCandidate` et `restoreCandidate` (version `1.2`) fixent les candidats d'une case vide, sans y placer de chiffre. `candidates` est la liste complète **après** l'étape. `eliminateCandidate` la réduit (déduction du solveur), `restoreCandidate` l'agrandit (retour arrière). Pendant l'étape, le viewer montre en rouge barré les chiffres éliminés et en vert les chiffres rétablis.
+- Une étape ne peut pas modifier une case donnée dans la grille initiale, et une étape de candidats ne peut viser qu'une case vide à ce moment.
+- Les fichiers en version `1.0` (affectations seules) et `1.1` restent acceptés.
 
 Exemples dans `public/examples/` :
 - `example.json` : la grille classique, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) (chargée par « Charger l'exemple ») ;
-- `norvig-difficile.json` : une grille plus difficile, avec les essais ratés et les retours arrière du solveur.
+- `norvig-difficile.json` : une grille plus difficile, avec les éliminations de candidats, les essais ratés et les retours arrière du solveur.
 
-Ces deux fichiers sont produits par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application :
+Ces deux fichiers sont produits par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application. L'option `--candidates` ajoute les étapes de candidats (version 1.2) :
 
 ```sh
-python3 tools/norvig_trace.py '<grille sur 81 caractères>' sortie.json
+python3 tools/norvig_trace.py [--candidates] '<grille sur 81 caractères>' sortie.json
 ```
 
 ## Schéma JSON
@@ -81,7 +86,7 @@ https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json
   jsonschema.validate(json.load(open("trace.json")), schema)
   ```
 
-- Le schéma vérifie la structure. Une règle croise deux parties du fichier et n'est vérifiée que par le viewer : aucune étape ne doit viser une case donnée dans `puzzle`.
+- Le schéma vérifie la structure. Deux règles dépendent d'autres parties du fichier et ne sont vérifiées que par le viewer : aucune étape ne doit viser une case donnée dans `puzzle`, et une étape de candidats ne doit viser qu'une case vide à ce moment.
 - Le schéma refuse les champs inconnus, pour signaler les fautes de frappe ; le viewer, lui, les ignore.
 
 ## Tests et vérifications

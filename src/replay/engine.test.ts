@@ -19,8 +19,8 @@ const values = (t: Trace, n: number) => gridAt(t, n).map((row) => row.map((c) =>
 describe('initialGrid', () => {
   it('marks non-zero cells as given', () => {
     const g = initialGrid(trace.puzzle);
-    expect(g[0]![0]).toEqual({ value: 5, given: true, candidates: [] });
-    expect(g[0]![2]).toEqual({ value: 0, given: false, candidates: [] });
+    expect(g[0]![0]).toEqual({ value: 5, given: true, candidates: null });
+    expect(g[0]![2]).toEqual({ value: 0, given: false, candidates: null });
   });
 });
 
@@ -34,7 +34,7 @@ describe('applyStep', () => {
 
   it('sets the target cell as a non-given value', () => {
     const g = applyStep(initialGrid(trace.puzzle), trace.steps[0]!);
-    expect(g[0]![2]).toEqual({ value: 4, given: false, candidates: [] });
+    expect(g[0]![2]).toEqual({ value: 4, given: false, candidates: null });
   });
 });
 
@@ -88,12 +88,12 @@ describe('unassign', () => {
 
   it('empties the cell and shows the given candidates', () => {
     expect(cell(3, 3)).toEqual({ value: 0, given: false, candidates: [2, 6, 8] });
-    expect(cell(3, 2)).toEqual({ value: 4, given: false, candidates: [] });
+    expect(cell(3, 2)).toEqual({ value: 4, given: false, candidates: null });
     expect(cell(4, 2)).toEqual({ value: 0, given: false, candidates: [1, 2, 4] });
   });
 
   it('a later assign replaces the candidates with the value', () => {
-    expect(cell(5, 2)).toEqual({ value: 1, given: false, candidates: [] });
+    expect(cell(5, 2)).toEqual({ value: 1, given: false, candidates: null });
   });
 
   it('navigation across a backtrack is exactly reversible', () => {
@@ -103,6 +103,39 @@ describe('unassign', () => {
       expect(gridAt(t, n)).toEqual(before);
     }
     expect(gridAt(t, 1)).toEqual(gridAt({ ...t, steps: t.steps.slice(0, 1) }, 1));
+  });
+});
+
+describe('candidate steps', () => {
+  const t: Trace = {
+    ...trace,
+    version: '1.2',
+    steps: [
+      { type: 'eliminateCandidate', row: 0, col: 2, candidates: [1, 2, 4] },
+      { type: 'eliminateCandidate', row: 0, col: 2, candidates: [4] },
+      { type: 'restoreCandidate', row: 0, col: 2, candidates: [1, 2, 4] },
+      { type: 'assign', row: 0, col: 2, value: 4 },
+    ],
+  };
+  const cell = (n: number) => gridAt(t, n)[0]![2];
+
+  it('sets the candidates without placing a digit', () => {
+    expect(cell(0)).toEqual({ value: 0, given: false, candidates: null });
+    expect(cell(1)).toEqual({ value: 0, given: false, candidates: [1, 2, 4] });
+    expect(cell(2)).toEqual({ value: 0, given: false, candidates: [4] });
+    expect(cell(3)).toEqual({ value: 0, given: false, candidates: [1, 2, 4] });
+  });
+
+  it('an assign clears them', () => {
+    expect(cell(4)).toEqual({ value: 4, given: false, candidates: null });
+  });
+
+  it('is exactly reversible', () => {
+    for (let n = 0; n < 4; n++) {
+      const before = gridAt(t, n);
+      gridAt(t, n + 1);
+      expect(gridAt(t, n)).toEqual(before);
+    }
   });
 });
 

@@ -11,15 +11,17 @@ import type { Puzzle, Step, Trace } from '../model/trace';
 export interface Cell {
   readonly value: number; // 0 = empty
   readonly given: boolean; // part of the initial puzzle
-  readonly candidates: readonly number[]; // shown when the cell is empty; set only by "unassign"
+  /**
+   * Candidates given by the trace (unassign and candidate steps); [] means "none left".
+   * null means the trace said nothing about this cell's candidates.
+   */
+  readonly candidates: readonly number[] | null;
 }
-
-const NO_CANDIDATES: readonly number[] = [];
 
 export type Grid = readonly (readonly Cell[])[];
 
 export function initialGrid(puzzle: Puzzle): Grid {
-  return puzzle.map((row) => row.map((value) => ({ value, given: value !== 0, candidates: NO_CANDIDATES })));
+  return puzzle.map((row) => row.map((value) => ({ value, given: value !== 0, candidates: null })));
 }
 
 /** Returns a new grid with one step applied. The input grid is not modified. */
@@ -29,9 +31,11 @@ export function applyStep(grid: Grid, step: Step): Grid {
       return setCell(grid, step.row, step.col, {
         value: step.value,
         given: false,
-        candidates: NO_CANDIDATES,
+        candidates: null,
       });
     case 'unassign':
+    case 'eliminateCandidate':
+    case 'restoreCandidate':
       return setCell(grid, step.row, step.col, {
         value: 0,
         given: false,

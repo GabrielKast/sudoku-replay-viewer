@@ -9,6 +9,9 @@
   --placed: #2155c4;
   --current-bg: #ffe9a8;
   --unassign-bg: #f9d3d3;
+  --candidates-bg: #dce8fb;
+  --removed: #c4302b;
+  --added: #1f8a3b;
   --candidate: #a3a3aa;
   --accent: #2155c4;
   --error-bg: #fdecec;
@@ -31,6 +34,9 @@
     --placed: #7aa5ff;
     --current-bg: #5a4a12;
     --unassign-bg: #5a2020;
+    --candidates-bg: #1d3150;
+    --removed: #ff7b72;
+    --added: #56d364;
     --candidate: #6e6e76;
     --accent: #7aa5ff;
     --error-bg: #3a1818;
@@ -201,6 +207,10 @@ button:disabled {
   background: var(--unassign-bg);
 }
 
+.cell.current-candidates {
+  background: var(--candidates-bg);
+}
+
 .candidates {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -218,6 +228,17 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.candidates .removed {
+  color: var(--removed);
+  font-weight: 700;
+  text-decoration: line-through;
+}
+
+.candidates .added {
+  color: var(--added);
+  font-weight: 700;
 }
 
 .switch {
