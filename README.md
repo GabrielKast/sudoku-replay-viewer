@@ -112,4 +112,16 @@ npm run typecheck  # vérification des types TypeScript
 
 Ce viewer a été développé avec [Claude Code](https://claude.com/claude-code) le 11 décembre 2026, de la première requête (10 h 05) à la dernière (11 h 43), soit **1 h 38 environ**. Cela couvre la première version, les formats 1.1 et 1.2, le chargement par URL, le JSON Schema, le déploiement sur GitHub Pages et la documentation.
 
+Tokens consommés sur la session (190 réponses de Claude, mesurés dans le journal de Claude Code) :
+
+| Type | Tokens |
+|---|---:|
+| Lecture du cache (relecture du contexte à chaque réponse) | 30 790 717 |
+| Écriture dans le cache (nouveau contenu : messages, fichiers lus, résultats) | 243 308 |
+| Entrée hors cache | 490 |
+| Sortie (code, documentation, réponses) | 170 646 |
+| **Total** | **31 205 161** |
+
+Soit environ 415 000 tokens « neufs » (entrée et sortie), relus d'une réponse à l'autre ; la lecture du cache représente 98,7 % du total.
+
 Pour donner l'échelle : c'est le temps qu'il a fallu pour remplacer 25 switches du clavier par des switches silencieux tactiles, ce qui a été fait en parallèle pendant toute l'implémentation.
