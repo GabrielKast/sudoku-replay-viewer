@@ -8,6 +8,8 @@
   --given: #1d1d1f;
   --placed: #2155c4;
   --current-bg: #ffe9a8;
+  --unassign-bg: #f9d3d3;
+  --candidate: #6b6b70;
   --accent: #2155c4;
   --error-bg: #fdecec;
   --error-fg: #9b1c1c;
@@ -27,6 +29,8 @@
     --given: #ececef;
     --placed: #7aa5ff;
     --current-bg: #5a4a12;
+    --unassign-bg: #5a2020;
+    --candidate: #9a9aa2;
     --accent: #7aa5ff;
     --error-bg: #3a1818;
     --error-fg: #ffb4b4;
@@ -168,6 +172,28 @@ button:disabled {
 
 .cell.current {
   background: var(--current-bg);
+}
+
+.cell.current-unassign {
+  background: var(--unassign-bg);
+}
+
+.candidates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  font-size: calc(var(--cell) * 0.22);
+  line-height: 1;
+  color: var(--candidate);
+}
+
+.candidates span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .controls {

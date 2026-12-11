@@ -39,7 +39,7 @@ export function validateTrace(data: unknown): LoadResult {
   }
 
   const puzzle = validatePuzzle(data.puzzle, errors);
-  const steps = validateSteps(data.steps, puzzle, errors);
+  const steps = validateSteps(data.steps, puzzle, version, errors);
 
   if (errors.length > 0 || puzzle === null || steps === null || typeof version !== 'string') {
     return { ok: false, errors };
@@ -69,7 +69,12 @@ function validatePuzzle(raw: unknown, errors: string[]): Puzzle | null {
   return valid ? (raw as number[][]) : null;
 }
 
-function validateSteps(raw: unknown, puzzle: Puzzle | null, errors: string[]): Step[] | null {
+function validateSteps(
+  raw: unknown,
+  puzzle: Puzzle | null,
+  version: unknown,
+  errors: string[],
+): Step[] | null {
   if (!Array.isArray(raw)) {
     errors.push('"steps" doit être un tableau.');
     return null;
@@ -81,13 +86,18 @@ function validateSteps(raw: unknown, puzzle: Puzzle | null, errors: string[]): S
       errors.push(`${where} doit être un objet.`);
       return;
     }
-    // v1 files may omit "type"; an absent type means an assignment.
+    // v1.0 files may omit "type"; an absent type means an assignment.
     const type = s.type ?? 'assign';
-    if (type !== 'assign') {
+    if (type !== 'assign' && type !== 'unassign') {
       errors.push(`${where} : type d'étape ${JSON.stringify(type)} non pris en charge.`);
       return;
     }
-    const { row, col, value } = s;
+    if (type === 'unassign' && version === '1.0') {
+      errors.push(`${where} : le type "unassign" demande la version "1.1".`);
+      return;
+    }
+
+    const { row, col } = s;
     let ok = true;
     if (!isIntInRange(row, 0, GRID_SIZE - 1)) {
       errors.push(`${where}.row doit être un entier entre 0 et 8.`);
@@ -97,20 +107,51 @@ function validateSteps(raw: unknown, puzzle: Puzzle | null, errors: string[]): S
       errors.push(`${where}.col doit être un entier entre 0 et 8.`);
       ok = false;
     }
-    if (!isIntInRange(value, 1, 9)) {
-      errors.push(`${where}.value doit être un entier entre 1 et 9.`);
-      ok = false;
+    const value = type === 'assign' ? validateValue(s.value, where, errors) : null;
+    const candidates = type === 'unassign' ? validateCandidates(s.candidates, where, errors) : null;
+    if (!ok || (type === 'assign' && value === null) || (type === 'unassign' && candidates === null)) {
+      return;
     }
-    if (!ok) return;
+
     const r = row as number;
     const c = col as number;
     if (puzzle && puzzle[r]?.[c] !== 0) {
       errors.push(`${where} modifie la cellule (${r}, ${c}), qui est une donnée initiale.`);
       return;
     }
-    steps.push({ type: 'assign', row: r, col: c, value: value as number });
+    steps.push(
+      type === 'assign'
+        ? { type, row: r, col: c, value: value as number }
+        : { type, row: r, col: c, candidates: candidates as number[] },
+    );
   });
   return steps;
+}
+
+function validateValue(v: unknown, where: string, errors: string[]): number | null {
+  if (!isIntInRange(v, 1, 9)) {
+    errors.push(`${where}.value doit être un entier entre 1 et 9.`);
+    return null;
+  }
+  return v as number;
+}
+
+/** Candidates: distinct integers 1–9 (possibly none), returned sorted. */
+function validateCandidates(v: unknown, where: string, errors: string[]): number[] | null {
+  if (!Array.isArray(v)) {
+    errors.push(`${where}.candidates doit être un tableau d'entiers entre 1 et 9.`);
+    return null;
+  }
+  if (!v.every((d) => isIntInRange(d, 1, 9))) {
+    errors.push(`${where}.candidates ne doit contenir que des entiers entre 1 et 9.`);
+    return null;
+  }
+  const digits = v as number[];
+  if (new Set(digits).size !== digits.length) {
+    errors.push(`${where}.candidates contient des doublons.`);
+    return null;
+  }
+  return [...digits].sort((a, b) => a - b);
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

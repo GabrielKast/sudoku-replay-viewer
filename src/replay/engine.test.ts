@@ -19,8 +19,8 @@ const values = (t: Trace, n: number) => gridAt(t, n).map((row) => row.map((c) =>
 describe('initialGrid', () => {
   it('marks non-zero cells as given', () => {
     const g = initialGrid(trace.puzzle);
-    expect(g[0]![0]).toEqual({ value: 5, given: true });
-    expect(g[0]![2]).toEqual({ value: 0, given: false });
+    expect(g[0]![0]).toEqual({ value: 5, given: true, candidates: [] });
+    expect(g[0]![2]).toEqual({ value: 0, given: false, candidates: [] });
   });
 });
 
@@ -34,7 +34,7 @@ describe('applyStep', () => {
 
   it('sets the target cell as a non-given value', () => {
     const g = applyStep(initialGrid(trace.puzzle), trace.steps[0]!);
-    expect(g[0]![2]).toEqual({ value: 4, given: false });
+    expect(g[0]![2]).toEqual({ value: 4, given: false, candidates: [] });
   });
 });
 
@@ -69,6 +69,40 @@ describe('gridAt', () => {
     };
     expect(values(t, 4)[0]![2]).toBe(8);
     expect(values(t, 3)[0]![2]).toBe(4);
+  });
+});
+
+describe('unassign', () => {
+  const t: Trace = {
+    ...trace,
+    version: '1.1',
+    steps: [
+      { type: 'assign', row: 0, col: 2, value: 4 },
+      { type: 'assign', row: 0, col: 3, value: 6 },
+      { type: 'unassign', row: 0, col: 3, candidates: [2, 6, 8] },
+      { type: 'unassign', row: 0, col: 2, candidates: [1, 2, 4] },
+      { type: 'assign', row: 0, col: 2, value: 1 },
+    ],
+  };
+  const cell = (n: number, c: number) => gridAt(t, n)[0]![c];
+
+  it('empties the cell and shows the given candidates', () => {
+    expect(cell(3, 3)).toEqual({ value: 0, given: false, candidates: [2, 6, 8] });
+    expect(cell(3, 2)).toEqual({ value: 4, given: false, candidates: [] });
+    expect(cell(4, 2)).toEqual({ value: 0, given: false, candidates: [1, 2, 4] });
+  });
+
+  it('a later assign replaces the candidates with the value', () => {
+    expect(cell(5, 2)).toEqual({ value: 1, given: false, candidates: [] });
+  });
+
+  it('navigation across a backtrack is exactly reversible', () => {
+    for (let n = 0; n <= 5; n++) {
+      const before = gridAt(t, n);
+      gridAt(t, n + 1);
+      expect(gridAt(t, n)).toEqual(before);
+    }
+    expect(gridAt(t, 1)).toEqual(gridAt({ ...t, steps: t.steps.slice(0, 1) }, 1));
   });
 });
 

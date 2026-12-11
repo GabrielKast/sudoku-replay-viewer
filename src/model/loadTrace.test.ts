@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadTraceFromText, validateTrace } from './loadTrace';
 
@@ -60,15 +60,50 @@ describe('validateTrace', () => {
   });
 });
 
+describe('unassign steps', () => {
+  const v11 = (steps: unknown[]) => ({ ...valid(), version: '1.1', steps });
+
+  it('accepts unassign in version 1.1 and sorts candidates', () => {
+    const r = validateTrace(v11([{ type: 'unassign', row: 0, col: 2, candidates: [9, 1, 4] }]));
+    expect(r.ok ? r.trace.steps[0] : r.errors).toEqual({ type: 'unassign', row: 0, col: 2, candidates: [1, 4, 9] });
+  });
+
+  it('accepts an empty candidate list', () => {
+    expect(validateTrace(v11([{ type: 'unassign', row: 0, col: 2, candidates: [] }])).ok).toBe(true);
+  });
+
+  it('rejects unassign in version 1.0', () => {
+    expect(errorsOf({ ...valid(), steps: [{ type: 'unassign', row: 0, col: 2, candidates: [1] }] })[0]).toMatch(
+      /1\.1/,
+    );
+  });
+
+  it('rejects missing, out-of-range or duplicate candidates', () => {
+    expect(errorsOf(v11([{ type: 'unassign', row: 0, col: 2 }]))[0]).toMatch(/candidates/);
+    expect(errorsOf(v11([{ type: 'unassign', row: 0, col: 2, candidates: [0, 10] }]))[0]).toMatch(/entre 1 et 9/);
+    expect(errorsOf(v11([{ type: 'unassign', row: 0, col: 2, candidates: [3, 3] }]))[0]).toMatch(/doublons/);
+  });
+
+  it('rejects unassign on a given cell', () => {
+    expect(errorsOf(v11([{ type: 'unassign', row: 0, col: 0, candidates: [1] }]))[0]).toMatch(/donnée initiale/);
+  });
+});
+
 describe('loadTraceFromText', () => {
   it('reports invalid JSON', () => {
     const r = loadTraceFromText('{ not json');
     expect(r.ok).toBe(false);
   });
 
-  it('loads the bundled example file', () => {
-    const text = readFileSync(new URL('../../public/examples/example.json', import.meta.url), 'utf8');
-    const r = loadTraceFromText(text);
-    expect(r.ok).toBe(true);
+  const examplesDir = new URL('../../public/examples/', import.meta.url);
+  const exampleFiles = readdirSync(examplesDir).filter((f) => f.endsWith('.json'));
+
+  it('finds the bundled example files', () => {
+    expect(exampleFiles).toContain('example.json');
+  });
+
+  it.each(exampleFiles)('loads the bundled example %s', (file) => {
+    const r = loadTraceFromText(readFileSync(new URL(file, examplesDir), 'utf8'));
+    expect(r.ok ? [] : r.errors).toEqual([]);
   });
 });

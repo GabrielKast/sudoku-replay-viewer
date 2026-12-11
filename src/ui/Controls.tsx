@@ -42,10 +42,21 @@ export function Controls({ position, last, step, onGoTo }: Props) {
         Étape {position} / {last}
       </p>
       <p className="step-info">
-        {step
-          ? `Ligne ${step.row + 1}, colonne ${step.col + 1} ← ${step.value}`
-          : 'Grille initiale'}
+        {describeStep(step)}
       </p>
     </div>
   );
+}
+
+function describeStep(step: Step | null): string {
+  if (!step) return 'Grille initiale';
+  const where = `Ligne ${String(step.row + 1)}, colonne ${String(step.col + 1)}`;
+  switch (step.type) {
+    case 'assign':
+      return `${where} ← ${String(step.value)}`;
+    case 'unassign':
+      return step.candidates.length > 0
+        ? `${where} effacée (candidats : ${step.candidates.join(', ')})`
+        : `${where} effacée (aucun candidat)`;
+  }
 }
