@@ -6,17 +6,27 @@ Petite application web qui rejoue, étape par étape, la résolution d'un Sudoku
 
 Ouvrir directement une trace : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-difficile.json
 
-## Lancer
+## Lancer le serveur
+
+Prérequis : [Node.js](https://nodejs.org/) 22.12 ou plus récent (`node --version` pour vérifier).
 
 ```sh
-npm install
-npm run dev
+npm install    # une seule fois, installe les dépendances
+npm run dev    # lance le serveur de développement
 ```
 
-Ouvrez l'URL affichée, puis cliquez sur « Charger l'exemple » ou chargez votre propre fichier (bouton ou glisser-déposer).
+Ouvrez ensuite http://localhost:5173/ dans votre navigateur. Le serveur recharge la page automatiquement à chaque modification du code. Pour l'arrêter : `Ctrl+C` dans le terminal.
+
+Pour le rendre accessible depuis d'autres appareils du même réseau (téléphone, autre ordinateur) : `npm run dev -- --host`, puis utilisez l'adresse « Network » affichée.
+
+Version de production : `npm run build` produit le dossier `dist/`, que `npm run preview` sert localement (http://localhost:4173/) et que n'importe quel hébergement statique peut publier. Le site en ligne est mis à jour automatiquement à chaque push sur `main`.
+
+## Utilisation
+
+Cliquez sur « Charger l'exemple », ou chargez votre propre trace.
 
 Trois façons de charger une trace :
-- **un fichier** de ton ordinateur, avec le bouton ou par glisser-déposer. Il est lu par le navigateur, rien n'est envoyé nulle part ;
+- **un fichier** de votre ordinateur, avec le bouton ou par glisser-déposer. Il est lu par le navigateur, rien n'est envoyé nulle part ;
 - **une adresse** (URL) saisie dans le champ prévu, par exemple un fichier sur GitHub (`https://raw.githubusercontent.com/…/trace.json`) ;
 - **un lien** vers le viewer contenant `?trace=<adresse>` : la trace s'ouvre directement. Après un chargement par adresse, la barre d'adresse du navigateur contient ce lien, prêt à être partagé.
 
@@ -25,8 +35,6 @@ Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page 
 Le switch « Afficher les candidats » (activé par défaut) montre, dans chaque case vide, les candidats donnés par la trace. Si elle n'en donne pas, le viewer affiche les chiffres absents de la ligne, de la colonne et du bloc de la case.
 
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End).
-
-Version statique : `npm run build` produit `dist/`, à servir avec n'importe quel serveur statique (`npm run preview` par exemple).
 
 ## Format JSON (v1.1)
 
@@ -76,8 +84,10 @@ https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json
 - Le schéma vérifie la structure. Une règle croise deux parties du fichier et n'est vérifiée que par le viewer : aucune étape ne doit viser une case donnée dans `puzzle`.
 - Le schéma refuse les champs inconnus, pour signaler les fautes de frappe ; le viewer, lui, les ignore.
 
-## Tests
+## Tests et vérifications
 
 ```sh
-npm test
+npm test           # tests (Vitest)
+npm run lint       # linter (ESLint)
+npm run typecheck  # vérification des types TypeScript
 ```
