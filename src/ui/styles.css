@@ -1,0 +1,203 @@
+:root {
+  --bg: #f7f7f5;
+  --fg: #1d1d1f;
+  --muted: #6b6b70;
+  --grid-bg: #ffffff;
+  --line-thin: #c9c9ce;
+  --line-thick: #1d1d1f;
+  --given: #1d1d1f;
+  --placed: #2155c4;
+  --current-bg: #ffe9a8;
+  --accent: #2155c4;
+  --error-bg: #fdecec;
+  --error-fg: #9b1c1c;
+  --cell: min(10vw, 56px);
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161618;
+    --fg: #ececef;
+    --muted: #9a9aa2;
+    --grid-bg: #202024;
+    --line-thin: #3c3c43;
+    --line-thick: #d0d0d6;
+    --given: #ececef;
+    --placed: #7aa5ff;
+    --current-bg: #5a4a12;
+    --accent: #7aa5ff;
+    --error-bg: #3a1818;
+    --error-fg: #ffb4b4;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 16px;
+}
+
+.loader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  border: 2px dashed var(--line-thin);
+  border-radius: 8px;
+}
+
+.loader.dragging {
+  border-color: var(--accent);
+}
+
+.loader input[type='file'] {
+  display: none;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+button,
+.file-button {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid var(--line-thin);
+  border-radius: 6px;
+  background: var(--grid-bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.errors {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.errors ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.empty {
+  color: var(--muted);
+  margin-top: 32px;
+  text-align: center;
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.grid {
+  border: 3px solid var(--line-thick);
+  background: var(--grid-bg);
+}
+
+.grid-row {
+  display: flex;
+}
+
+.cell {
+  width: var(--cell);
+  height: var(--cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--cell) * 0.55);
+  font-variant-numeric: tabular-nums;
+  border-right: 1px solid var(--line-thin);
+  border-bottom: 1px solid var(--line-thin);
+}
+
+.grid-row .cell:last-child {
+  border-right: none;
+}
+
+.grid-row:last-child .cell {
+  border-bottom: none;
+}
+
+.cell.box-right {
+  border-right: 2px solid var(--line-thick);
+}
+
+.cell.box-bottom {
+  border-bottom: 2px solid var(--line-thick);
+}
+
+.cell.given {
+  color: var(--given);
+  font-weight: 700;
+}
+
+.cell.placed {
+  color: var(--placed);
+}
+
+.cell.current {
+  background: var(--current-bg);
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: calc(var(--cell) * 9 + 6px);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.controls input[type='range'] {
+  width: 100%;
+}
+
+.progress {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-info {
+  margin: 0;
+  color: var(--muted);
+}
