@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json",
+  "title": "Sudoku resolution trace",
+  "description": "A Sudoku puzzle and the ordered steps of its resolution, replayed by Sudoku Replay Viewer. Version 1.0 has assignments only; 1.1 adds \"unassign\" (backtracking). Rule not expressible here, also enforced by the viewer: no step may target a cell that is non-zero in \"puzzle\".",
+  "type": "object",
+  "required": ["version", "puzzle", "steps"],
+  "properties": {
+    "$schema": {
+      "description": "Optional link to this schema, for editor completion and validation.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Format version.",
+      "enum": ["1.0", "1.1"]
+    },
+    "puzzle": {
+      "description": "Initial grid: 9 rows of 9 digits, indexed puzzle[row][col]. 0 is an empty cell.",
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "array",
+        "minItems": 9,
+        "maxItems": 9,
+        "items": { "type": "integer", "minimum": 0, "maximum": 9 }
+      }
+    },
+    "steps": {
+      "description": "Resolution steps, in order.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/step" }
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": { "version": { "const": "1.0" } }
+  },
+  "then": {
+    "properties": {
+      "steps": { "items": { "$ref": "#/$defs/assignStep" } }
+    }
+  },
+  "$defs": {
+    "index": {
+      "description": "Row or column index, 0 to 8.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8
+    },
+    "digit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9
+    },
+    "step": {
+      "oneOf": [{ "$ref": "#/$defs/assignStep" }, { "$ref": "#/$defs/unassignStep" }]
+    },
+    "assignStep": {
+      "description": "Puts a digit in an empty cell. \"type\" may be omitted.",
+      "type": "object",
+      "required": ["row", "col", "value"],
+      "properties": {
+        "type": { "const": "assign" },
+        "row": { "$ref": "#/$defs/index" },
+        "col": { "$ref": "#/$defs/index" },
+        "value": { "$ref": "#/$defs/digit" }
+      },
+      "additionalProperties": false
+    },
+    "unassignStep": {
+      "description": "Version 1.1. Empties a cell (backtracking) and shows the given candidates in it.",
+      "type": "object",
+      "required": ["type", "row", "col", "candidates"],
+      "properties": {
+        "type": { "const": "unassign" },
+        "row": { "$ref": "#/$defs/index" },
+        "col": { "$ref": "#/$defs/index" },
+        "candidates": {
+          "description": "Remaining candidate digits, without duplicates. May be empty.",
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 9,
+          "items": { "$ref": "#/$defs/digit" }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

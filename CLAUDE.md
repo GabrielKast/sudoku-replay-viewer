@@ -26,6 +26,7 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 - `unassign` (v1.1 only, rejected in a `"1.0"` file) empties a cell (solver backtracking) and shows `candidates` in it: distinct digits 1–9, possibly empty.
 - Candidate display (« Afficher les candidats » switch, on by default): an empty cell shows its trace-given candidates; when it has none, the viewer computes the digits absent from its row, column and block in the displayed grid (`src/replay/candidates.ts`). **This is a deliberate exception to the spec's "no candidate computation" rule, decided by the user.** Keep it display-only: it must never place digits, alter the replay, or grow into solving logic.
 - No step may touch a cell given in `puzzle`.
+- The format's contract is `public/schema/trace.schema.json` (JSON Schema 2020-12), published on Pages at its `$id`. **Any format change must update the schema, `loadTrace.ts` and the docs together.** `src/model/schema.test.ts` checks every example against the schema and runs the same valid/invalid cases through both validators. Two differences are intended and tested: only the viewer rejects steps on given cells (cross-field rule), and only the schema rejects unknown fields (the viewer ignores them).
 - Other event kinds (candidate eliminations, contradictions) may come later as new `type` values; don't implement them until asked.
 
 ## Architecture rules

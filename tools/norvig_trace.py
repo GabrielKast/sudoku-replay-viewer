@@ -32,6 +32,7 @@ peers = {s: sorted(set(sum(units[s], [])) - {s}) for s in squares}  # sorted: de
 
 LOG = '_log'      # list of (square, digit) in the order squares became fixed
 EMPTY = '_empty'  # squares empty in the initial puzzle
+SCHEMA_URL = 'https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json'
 EVENTS = []       # global, chronological: ('assign', s, d) or ('unassign', s, candidates)
 
 def parse_grid(grid):
@@ -122,7 +123,8 @@ def check(grid, values, trace):
             assert g[r][c] == int(values[row + col]), 'replay ends on the solution'
 
 def write_trace(trace, path):
-    lines = ['{', '  "version": ' + json.dumps(trace['version']) + ',', '  "puzzle": [',
+    lines = ['{', '  "$schema": ' + json.dumps(SCHEMA_URL) + ',',
+             '  "version": ' + json.dumps(trace['version']) + ',', '  "puzzle": [',
              ',\n'.join('    ' + json.dumps(r) for r in trace['puzzle']),
              '  ],', '  "steps": [',
              ',\n'.join('    ' + json.dumps(s) for s in trace['steps']),

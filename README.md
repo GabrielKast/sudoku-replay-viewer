@@ -58,6 +58,24 @@ Ces deux fichiers sont produits par `tools/norvig_trace.py` (Python 3, sans dép
 python3 tools/norvig_trace.py '<grille sur 81 caractères>' sortie.json
 ```
 
+## Schéma JSON
+
+Le format est décrit par un JSON Schema (2020-12), publié à une adresse stable :
+
+https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json
+
+- Dans un éditeur comme VS Code, ajouter en tête d'une trace `"$schema": "<adresse ci-dessus>"` active l'autocomplétion et le signalement des erreurs.
+- Pour valider la sortie d'un solveur en Python (`pip install jsonschema requests`) :
+
+  ```python
+  import json, jsonschema, requests
+  schema = requests.get("https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json").json()
+  jsonschema.validate(json.load(open("trace.json")), schema)
+  ```
+
+- Le schéma vérifie la structure. Une règle croise deux parties du fichier et n'est vérifiée que par le viewer : aucune étape ne doit viser une case donnée dans `puzzle`.
+- Le schéma refuse les champs inconnus, pour signaler les fautes de frappe ; le viewer, lui, les ignore.
+
 ## Tests
 
 ```sh
