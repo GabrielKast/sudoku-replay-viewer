@@ -24,17 +24,32 @@ export function freeDigits(grid: Grid, row: number, col: number): number[] {
 }
 
 /**
- * The candidates to show in a cell: none if it holds a digit; otherwise the free digits
- * of its row, column and block, narrowed to the trace's own list when it gave one
- * (even an empty list). A digit already placed in the cell's row, column or block is
- * never shown, so the trace only needs to carry real deductions.
+ * Feature switch, hard-coded. How a cell shows the candidate list the trace gave it:
+ * - false (version 1, default): the trace's list as is, even if one of its digits is
+ *   already placed in the cell's row, column or block. The trace must eliminate it.
+ * - true (version 2): the trace's list minus digits already placed in the cell's row,
+ *   column or block, so conflicting candidates are hidden and the trace only needs to
+ *   carry real deductions (what `tools/norvig_trace.py --candidates` produces).
+ * Cells the trace gave no list show the free digits in both versions.
  */
-export function displayCandidates(grid: Grid, row: number, col: number): readonly number[] {
+export const MASK_CONFLICTING_CANDIDATES = false;
+
+/**
+ * The candidates to show in a cell: none if it holds a digit; the trace's own list
+ * when it gave one (even an empty list), filtered as set by `mask`; otherwise the
+ * free digits of its row, column and block.
+ */
+export function displayCandidates(
+  grid: Grid,
+  row: number,
+  col: number,
+  mask: boolean = MASK_CONFLICTING_CANDIDATES,
+): readonly number[] {
   const cell: Cell | undefined = grid[row]?.[col];
   if (!cell || cell.value !== 0) return [];
-  const free = freeDigits(grid, row, col);
   const listed = cell.candidates;
-  return listed ? free.filter((d) => listed.includes(d)) : free;
+  if (!listed) return freeDigits(grid, row, col);
+  return mask ? freeDigits(grid, row, col).filter((d) => listed.includes(d)) : listed;
 }
 
 /** Digits a candidate step took away from, or gave back to, the cell it targets. */
@@ -45,13 +60,19 @@ export interface CandidateChange {
 
 /**
  * For an eliminateCandidate / restoreCandidate step, compares the cell's displayed
- * candidates before the step with the step's list. Display only; null for other steps.
+ * candidates before and after the step. Display only; null for other steps.
  */
-export function candidateChange(before: Grid, step: Step | null): CandidateChange | null {
+export function candidateChange(
+  before: Grid,
+  step: Step | null,
+  mask: boolean = MASK_CONFLICTING_CANDIDATES,
+): CandidateChange | null {
   if (!step || (step.type !== 'eliminateCandidate' && step.type !== 'restoreCandidate')) return null;
-  const previous = displayCandidates(before, step.row, step.col);
+  const previous = displayCandidates(before, step.row, step.col, mask);
   // The step places no digit, so the cell's free digits are the same before and after it.
-  const after = freeDigits(before, step.row, step.col).filter((d) => step.candidates.includes(d));
+  const after = mask
+    ? freeDigits(before, step.row, step.col).filter((d) => step.candidates.includes(d))
+    : step.candidates;
   return {
     removed: previous.filter((d) => !after.includes(d)),
     added: after.filter((d) => !previous.includes(d)),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Trace } from '../model/trace';
-import { candidateChange, displayCandidates, freeDigits } from './candidates';
+import { candidateChange, displayCandidates, freeDigits, MASK_CONFLICTING_CANDIDATES } from './candidates';
 import { gridAt, initialGrid } from './engine';
 
 // Classic puzzle from the spec.
@@ -53,9 +53,14 @@ describe('displayCandidates', () => {
     expect(displayCandidates(gridAt(trace, 1), 0, 5)).toEqual([2, 6, 8]);
   });
 
-  it("narrows the free digits to the trace's own candidates", () => {
-    // Free digits of (0,2) are 1, 2, 4; the trace says 1, 4, 9; 9 conflicts with a placed digit.
-    expect(displayCandidates(gridAt(trace, 2), 0, 2)).toEqual([1, 4]);
+  // Free digits of (0,2) are 1, 2, 4; the trace says 1, 4, 9; 9 conflicts with a placed digit.
+  it("version 1 (default): shows the trace's own candidates as is", () => {
+    expect(displayCandidates(gridAt(trace, 2), 0, 2)).toEqual([1, 4, 9]);
+    expect(displayCandidates(gridAt(trace, 2), 0, 2, false)).toEqual([1, 4, 9]);
+  });
+
+  it("version 2: hides the trace's candidates that conflict with a placed digit", () => {
+    expect(displayCandidates(gridAt(trace, 2), 0, 2, true)).toEqual([1, 4]);
   });
 });
 
@@ -84,10 +89,15 @@ describe('explicit candidates', () => {
     expect(candidateChange(gridAt(trace, 2), trace.steps[2]!)).toEqual({ removed: [], added: [1, 2, 4] });
   });
 
-  it('candidateChange ignores digits hidden by a placed digit', () => {
-    // 9 is already in the block of (0,2), so restoring it is not shown as "added".
+  it('candidateChange: version 1 reports every restored digit, version 2 only the shown ones', () => {
+    // 9 is already in the block of (0,2): version 2 hides it, so it is not "added" there.
     const step = { type: 'restoreCandidate' as const, row: 0, col: 2, candidates: [1, 2, 4, 9] };
-    expect(candidateChange(gridAt(trace, 2), step)).toEqual({ removed: [], added: [1, 2, 4] });
+    expect(candidateChange(gridAt(trace, 2), step, false)).toEqual({ removed: [], added: [1, 2, 4, 9] });
+    expect(candidateChange(gridAt(trace, 2), step, true)).toEqual({ removed: [], added: [1, 2, 4] });
+  });
+
+  it('the switch is off by default (version 1)', () => {
+    expect(MASK_CONFLICTING_CANDIDATES).toBe(false);
   });
 
   it('candidateChange is null for other steps', () => {
