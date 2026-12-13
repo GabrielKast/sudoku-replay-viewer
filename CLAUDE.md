@@ -38,6 +38,7 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 - No step may touch a cell given in `puzzle`.
 - The format's contract is `public/schema/trace.schema.json` (JSON Schema 2020-12), published on Pages at its `$id`. **Any format change must update the schema, `loadTrace.ts` and the docs together.** `src/model/schema.test.ts` checks every example against the schema and runs the same valid/invalid cases through both validators. Intended differences, all tested: only the viewer rejects steps or tries on given cells, and candidate steps or tries on a cell holding a digit at that point of the line (rules that cross fields or depend on earlier steps), and only the schema rejects unknown fields (the viewer ignores them).
 - Other event kinds (candidate eliminations, contradictions) may come later as new `type` values; don't implement them until asked.
+- Possible next features (« Vague suivante » using `wave`, a clickable list of attempts) are listed in the README, « Évolutions possibles »; don't implement them until asked.
 
 ## Architecture rules
 

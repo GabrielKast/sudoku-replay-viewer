@@ -142,6 +142,24 @@ https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json
   - Le choix se fait par la constante `MASK_CONFLICTING_CANDIDATES` dans `src/replay/candidates.ts` (`false` = version 1, `true` = version 2).
   - À savoir : `norvig-difficile.json` a été générée pour la version 2 (`tools/norvig_trace.py --candidates`). Avec la version 1, elle affiche des candidats en conflit avec des chiffres placés.
 
+## Évolutions possibles
+
+Proposées pendant le travail sur le format 1.3, pas encore faites.
+
+- [ ] **« Vague suivante »** : avancer d'une vague entière d'un coup, grâce au champ `wave`.
+  Exemple : sur la ligne principale, les étapes 1 à 12 portent `"wave": 1` et les étapes 13 à 30 `"wave": 2`. Depuis l'étape 3, « Vague suivante » saute à l'étape 13 et le bandeau affiche « Vague 2 ». Une variante possible : jouer toute la vague en une position, en montrant ensemble toutes les cases qui changent.
+  - Le viewer accepte et garde déjà `wave`, mais ne s'en sert pas encore.
+  - Il faut d'abord un fichier qui contient des vagues : le solveur CSP les écrira. `tools/norvig_trace.py` n'en écrit pas, car la propagation de Norvig est récursive.
+- [ ] **Liste (ou petit arbre) des essais, cliquable** : tous les essais de la trace, dans l'ordre, chaque essai en retrait sous l'essai dont il dépend (✗ raté, ✓ réussi).
+  Exemple :
+  ```
+  L1C3 = 6   ✗ une case sans candidat
+  L1C3 = 9   ✓
+    L4C6 = 3 ✗ une case sans candidat
+    L4C6 = 4 ✓
+  ```
+  Un clic ouvre la position de l'essai (par exemple `84`, l'étape de la branche). L'ordre de lecture du moteur (`readingOrder`, avec ses `stops`) fournit déjà la liste et les positions.
+
 ## Tests et vérifications
 
 ```sh
