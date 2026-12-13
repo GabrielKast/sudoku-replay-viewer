@@ -40,7 +40,7 @@ Le switch « Afficher les candidats » (activé par défaut) montre les candidat
 
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End).
 
-## Format JSON (v1.2)
+## Format JSON (v1.3)
 
 ```json
 {
@@ -61,7 +61,40 @@ Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (
 - `unassign` vide une case (retour arrière du solveur) et y affiche les `candidates` : des chiffres de 1 à 9, sans doublon, éventuellement aucun. Ce type demande `"version": "1.1"`.
 - `eliminateCandidate` et `restoreCandidate` (version `1.2`) fixent les candidats d'une case vide, sans y placer de chiffre. `candidates` est la liste complète **après** l'étape. `eliminateCandidate` la réduit (déduction du solveur), `restoreCandidate` l'agrandit (retour arrière). Pendant l'étape, le viewer montre en rouge barré les chiffres éliminés et en vert les chiffres rétablis.
 - Une étape ne peut pas modifier une case donnée dans la grille initiale, et une étape de candidats ne peut viser qu'une case vide à ce moment.
-- Les fichiers en version `1.0` (affectations seules) et `1.1` restent acceptés.
+- Les fichiers en version `1.0` (affectations seules), `1.1` et `1.2` restent acceptés.
+
+### Variantes : les essais ratés (version 1.3)
+
+Comme une partie d'échecs commentée : `steps` est la ligne principale, le chemin qui mène à la solution, et chaque essai raté y est accroché, là où il a été tenté, sous forme d'étape `branch` avec ses propres étapes (et éventuellement ses sous-variantes). Pas d'étapes d'annulation : en sortant d'une variante, on revient simplement à la grille d'avant.
+
+```json
+{
+  "version": "1.3",
+  "result": "solved",
+  "puzzle": "...",
+  "steps": [
+    { "type": "eliminateCandidate", "row": 0, "col": 0, "candidates": [1, 3, 6, 9], "wave": 1 },
+    { "type": "branch",
+      "try": { "row": 0, "col": 2, "value": 6 },
+      "outcome": "invalid",
+      "steps": [
+        { "type": "eliminateCandidate", "row": 0, "col": 5, "candidates": [], "wave": 1 }
+      ] },
+    { "type": "assign", "row": 0, "col": 2, "value": 9, "attempt": true, "wave": 2 }
+  ]
+}
+```
+
+- `branch` : un essai raté.
+  - `try` : la case (`row`, `col`) et la valeur essayée. La case ne doit pas être donnée dans `puzzle` et doit être vide à ce moment de la ligne.
+  - `outcome` : pourquoi l'essai a échoué, selon le solveur (le viewer ne le vérifie pas) : `invalid` (une case n'a plus de candidat), `exhausted` (l'essai a atteint le calme et toutes les valeurs essayées à l'intérieur ont échoué : ses étapes se terminent donc par des `branch`), `stopped` (la résolution s'est arrêtée dedans : limite atteinte ou interruption).
+  - `steps` : ce qui s'est passé dans l'essai, à partir de la grille d'avant la branche **avec la valeur essayée déjà posée** (elle n'est pas répétée en `assign`). Mêmes règles que partout, branches imbriquées comprises.
+  - Sur sa ligne, une branche compte pour une étape mais ne change rien : l'étape suivante s'applique à la grille d'avant la branche.
+- `attempt: true` (facultatif, sur `assign`) : ce chiffre est un essai qui a réussi (sur la ligne principale), pas une déduction. Affichage seulement.
+- `wave` (facultatif, entier ≥ 1, sur toute étape sauf `branch`) : la vague à laquelle l'étape appartient. Les numéros de vague sont comptés le long de leur ligne ; ils repartent à 1 dans chaque branche. Des étapes consécutives d'une ligne avec le même numéro forment une vague. Affichage seulement.
+- `result` (facultatif, en tête de fichier) : comment la résolution s'est terminée : `solved`, `noSolution` (tous les essais ont échoué : la ligne principale s'arrête au calme ou sur une case sans candidat, et les essais sont des `branch` de premier niveau) ou `stopped` (limite atteinte ou interruption). Affichage seulement.
+- `unassign` et `restoreCandidate` restent valides en 1.3, y compris dans les branches.
+- Pour l'instant, le viewer montre une branche comme une étape de sa ligne (la case essayée est mise en évidence) mais ne permet pas encore d'y entrer.
 
 Exemples dans `public/examples/` :
 - `example.json` : la grille classique, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) (chargée par « Charger l'exemple ») ;
@@ -88,7 +121,7 @@ https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json
   jsonschema.validate(json.load(open("trace.json")), schema)
   ```
 
-- Le schéma vérifie la structure. Deux règles dépendent d'autres parties du fichier et ne sont vérifiées que par le viewer : aucune étape ne doit viser une case donnée dans `puzzle`, et une étape de candidats ne doit viser qu'une case vide à ce moment.
+- Le schéma vérifie la structure. Deux règles dépendent d'autres parties du fichier et ne sont vérifiées que par le viewer : aucune étape ne doit viser une case donnée dans `puzzle`, et une étape de candidats ou un essai (`branch`) ne doit viser qu'une case vide à ce moment de sa ligne.
 - Le schéma refuse les champs inconnus, pour signaler les fautes de frappe ; le viewer, lui, les ignore.
 
 ## Questions ouvertes

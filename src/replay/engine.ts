@@ -41,7 +41,15 @@ export function applyStep(grid: Grid, step: Step): Grid {
         given: false,
         candidates: step.candidates,
       });
+    case 'branch':
+      // A failed attempt changes nothing on the line that holds it.
+      return grid;
   }
+}
+
+/** The cell a step is about: its own cell, or the cell a branch tries. */
+export function stepCell(step: Step): { readonly row: number; readonly col: number } {
+  return step.type === 'branch' ? step.tried : step;
 }
 
 function setCell(grid: Grid, row: number, col: number, cell: Cell): Grid {

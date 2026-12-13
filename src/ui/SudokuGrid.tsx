@@ -1,6 +1,6 @@
 import type { Step } from '../model/trace';
 import { displayCandidates, type CandidateChange } from '../replay/candidates';
-import type { Grid } from '../replay/engine';
+import { stepCell, type Grid } from '../replay/engine';
 
 interface Props {
   grid: Grid;
@@ -13,6 +13,7 @@ interface Props {
 }
 
 export function SudokuGrid({ grid, highlight, change, showCandidates }: Props) {
+  const target = highlight ? stepCell(highlight) : null;
   return (
     <div className="grid" role="grid" aria-label="Grille de Sudoku">
       {grid.map((row, r) => (
@@ -21,7 +22,7 @@ export function SudokuGrid({ grid, highlight, change, showCandidates }: Props) {
             const classes = ['cell'];
             if (cell.given) classes.push('given');
             else if (cell.value !== 0) classes.push('placed');
-            const isCurrent = highlight !== null && highlight.row === r && highlight.col === c;
+            const isCurrent = highlight !== null && target?.row === r && target.col === c;
             if (isCurrent) classes.push(CURRENT_CLASS[highlight.type]);
             if (c % 3 === 2 && c !== 8) classes.push('box-right');
             if (r % 3 === 2 && r !== 8) classes.push('box-bottom');
@@ -46,6 +47,7 @@ const CURRENT_CLASS: Record<Step['type'], string> = {
   unassign: 'current-unassign',
   eliminateCandidate: 'current-candidates',
   restoreCandidate: 'current-candidates',
+  branch: 'current-unassign',
 };
 
 /**

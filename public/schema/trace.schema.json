@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json",
   "title": "Sudoku resolution trace",
-  "description": "A Sudoku puzzle and the ordered steps of its resolution, replayed by Sudoku Replay Viewer. Version 1.0 has assignments only; 1.1 adds \"unassign\" (backtracking); 1.2 adds \"eliminateCandidate\" and \"restoreCandidate\". Rules not expressible here, also enforced by the viewer: no step may target a cell that is non-zero in \"puzzle\", and candidate steps may only target a cell that is empty at that point of the replay.",
+  "description": "A Sudoku puzzle and the ordered steps of its resolution, replayed by Sudoku Replay Viewer. Version 1.0 has assignments only; 1.1 adds \"unassign\" (backtracking); 1.2 adds \"eliminateCandidate\" and \"restoreCandidate\"; 1.3 adds \"branch\" steps (failed attempts, as nested variations: \"steps\" is the main line, the winning path), and the display-only fields \"attempt\", \"wave\" and \"result\". Rules not expressible here, also enforced by the viewer: no step may target a cell that is non-zero in \"puzzle\"; candidate steps may only target, and a branch may only try, a cell that is empty at that point of its line.",
   "type": "object",
   "required": [
     "version",
@@ -19,7 +19,8 @@
       "enum": [
         "1.0",
         "1.1",
-        "1.2"
+        "1.2",
+        "1.3"
       ]
     },
     "puzzle": {
@@ -39,11 +40,19 @@
       }
     },
     "steps": {
-      "description": "Resolution steps, in order.",
+      "description": "Resolution steps, in order. In 1.3, the main line: the winning path, with each failed attempt as a \"branch\" step where it was tried.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/step"
       }
+    },
+    "result": {
+      "description": "Version 1.3, optional, display only. How the solve ended: \"solved\"; \"noSolution\" (every attempt failed); \"stopped\" (limit reached or interrupted).",
+      "enum": [
+        "solved",
+        "noSolution",
+        "stopped"
+      ]
     }
   },
   "additionalProperties": false,
@@ -90,6 +99,37 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "enum": [
+              "1.0",
+              "1.1",
+              "1.2"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "result": false,
+          "steps": {
+            "items": {
+              "properties": {
+                "type": {
+                  "not": {
+                    "const": "branch"
+                  }
+                },
+                "attempt": false,
+                "wave": false
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -114,6 +154,9 @@
         },
         {
           "$ref": "#/$defs/candidatesStep"
+        },
+        {
+          "$ref": "#/$defs/branchStep"
         }
       ]
     },
@@ -137,6 +180,13 @@
         },
         "value": {
           "$ref": "#/$defs/digit"
+        },
+        "wave": {
+          "$ref": "#/$defs/wave"
+        },
+        "attempt": {
+          "description": "Version 1.3, optional, display only: true when the digit is a guess that worked (an attempt on the main line), not a deduction.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -163,6 +213,9 @@
         "candidates": {
           "$ref": "#/$defs/candidateList",
           "description": "Remaining candidate digits, without duplicates. May be empty."
+        },
+        "wave": {
+          "$ref": "#/$defs/wave"
         }
       },
       "additionalProperties": false
@@ -200,6 +253,66 @@
         },
         "candidates": {
           "$ref": "#/$defs/candidateList"
+        },
+        "wave": {
+          "$ref": "#/$defs/wave"
+        }
+      },
+      "additionalProperties": false
+    },
+    "wave": {
+      "description": "Version 1.3, optional, display only. Wave number, 1 or more: wave numbers are counted along their line; they restart at 1 in each branch. Consecutive steps of a line with the same number form one wave.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "branchStep": {
+      "description": "Version 1.3. A failed attempt, as a variation. It counts as one step of its line but changes nothing on it: the next step of the line applies to the grid before the branch. Its own \"steps\" start from that grid with the \"try\" digit placed (the try is not repeated as an assign), follow the same rules as any line, and may hold nested branches.",
+      "type": "object",
+      "required": [
+        "type",
+        "try",
+        "outcome",
+        "steps"
+      ],
+      "properties": {
+        "type": {
+          "const": "branch"
+        },
+        "try": {
+          "description": "The cell and digit tried. The cell must not be given in \"puzzle\" and must be empty at that point of the line.",
+          "type": "object",
+          "required": [
+            "row",
+            "col",
+            "value"
+          ],
+          "properties": {
+            "row": {
+              "$ref": "#/$defs/index"
+            },
+            "col": {
+              "$ref": "#/$defs/index"
+            },
+            "value": {
+              "$ref": "#/$defs/digit"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outcome": {
+          "description": "Why the attempt failed, as stated by the solver (not checked): \"invalid\" (a cell was left with no candidate); \"exhausted\" (it reached calm and every value tried inside it failed, so its steps end with branch steps); \"stopped\" (the solve ended inside it).",
+          "enum": [
+            "invalid",
+            "exhausted",
+            "stopped"
+          ]
+        },
+        "steps": {
+          "description": "What happened inside the attempt, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
         }
       },
       "additionalProperties": false

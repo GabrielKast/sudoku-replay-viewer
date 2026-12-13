@@ -8,7 +8,7 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 
 **The viewer must never contain solving logic.** No solver, no solution search, no constraint propagation, no candidate computation (one user-approved exception for display, see below), no puzzle generation, no backend/accounts. Do not adapt an existing Sudoku app; generic UI libraries are fine.
 
-## JSON trace format (v1.0, v1.1, v1.2)
+## JSON trace format (v1.0 to v1.3)
 
 ```json
 {
@@ -33,8 +33,10 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 
   During a candidate step, the targeted cell shows removed digits struck through in red and restored ones in green (`candidateChange`). **This is a deliberate exception to the spec's "no candidate computation" rule, decided by the user.** Keep it display-only: it must never place digits, alter the replay, or grow into solving logic.
 - `eliminateCandidate` / `restoreCandidate` (v1.2+) set the candidates of a cell **that is empty at that point of the replay** (checked by `loadTrace.ts` while replaying values), without placing a digit. `candidates` is the full list after the step, not a difference; the two names only say whether the list shrinks (solver deduction) or grows back (backtracking). Each step type has a minimum version (`SINCE` in `loadTrace.ts`).
+- Variations (v1.3): `steps` is the main line (the winning path); a failed attempt is a `branch` step `{ "type": "branch", "try": { row, col, value }, "outcome": "invalid" | "exhausted" | "stopped", "steps": [...] }` hanging where it was tried. It counts as one step of its line but changes nothing on it (`applyStep` returns the grid as is). Its own `steps` start from the grid before it with the tried digit placed (not repeated as an assign), follow the same rules, and may nest branches. The `try` cell must be non-given and empty at that point of its line (viewer-only check). In the model, `try` becomes `BranchStep.tried`; `stepCell(step)` gives the cell any step is about. `outcome` is never checked (no judging the solve). No undo steps are needed, but `unassign` / `restoreCandidate` stay valid in 1.3, also inside branches.
+- Display-only v1.3 fields: `attempt: true` on an `assign` (a guess that worked, main line only; `false` is accepted and dropped), `wave` (integer ≥ 1 on non-branch steps; counted along its line, restarting at 1 in each branch; consecutive equal numbers form one wave), top-level `result` (`solved`, `noSolution`, `stopped`). `loadTrace.ts` validates lines recursively (`validateLine` / `validateBranch`, nesting capped at 81) on a copy of the cell values per branch, so a branch never changes its line. Entering a branch in the UI (positions such as `84.12`) is not done yet.
 - No step may touch a cell given in `puzzle`.
-- The format's contract is `public/schema/trace.schema.json` (JSON Schema 2020-12), published on Pages at its `$id`. **Any format change must update the schema, `loadTrace.ts` and the docs together.** `src/model/schema.test.ts` checks every example against the schema and runs the same valid/invalid cases through both validators. Three differences are intended and tested: only the viewer rejects steps on given cells and candidate steps on a cell holding a digit (rules that cross fields or depend on earlier steps), and only the schema rejects unknown fields (the viewer ignores them).
+- The format's contract is `public/schema/trace.schema.json` (JSON Schema 2020-12), published on Pages at its `$id`. **Any format change must update the schema, `loadTrace.ts` and the docs together.** `src/model/schema.test.ts` checks every example against the schema and runs the same valid/invalid cases through both validators. Intended differences, all tested: only the viewer rejects steps or tries on given cells, and candidate steps or tries on a cell holding a digit at that point of the line (rules that cross fields or depend on earlier steps), and only the schema rejects unknown fields (the viewer ignores them).
 - Other event kinds (candidate eliminations, contradictions) may come later as new `type` values; don't implement them until asked.
 
 ## Architecture rules
