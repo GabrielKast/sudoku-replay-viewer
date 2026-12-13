@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { Trace } from '../model/trace';
-import { applyStep, clampPosition, gridAt, initialGrid, stepAt } from './engine';
+import type { Step, Trace } from '../model/trace';
+import {
+  applyStep,
+  branchesOn,
+  clampPath,
+  clampPosition,
+  enterPath,
+  exitPath,
+  gridAt,
+  gridAtPath,
+  initialGrid,
+  lineAt,
+  stepAt,
+  stepAtPath,
+  type Path,
+} from './engine';
 
 const emptyRow = () => [0, 0, 0, 0, 0, 0, 0, 0, 0];
 
@@ -149,5 +163,128 @@ describe('position helpers', () => {
   it('stepAt returns the step that produced the position', () => {
     expect(stepAt(trace, 0)).toBeNull();
     expect(stepAt(trace, 2)).toEqual(trace.steps[1]);
+  });
+});
+
+describe('variations (v1.3)', () => {
+  // Row 0 of the puzzle: 5 3 . . 7 . . . .
+  const firstTry: Step = {
+    type: 'branch',
+    tried: { row: 0, col: 3, value: 6 },
+    outcome: 'invalid',
+    steps: [
+      { type: 'assign', row: 0, col: 5, value: 1 },
+      { type: 'eliminateCandidate', row: 0, col: 6, candidates: [] },
+    ],
+  };
+  const inner: Step = {
+    type: 'branch',
+    tried: { row: 0, col: 6, value: 1 },
+    outcome: 'invalid',
+    steps: [{ type: 'assign', row: 0, col: 7, value: 9 }],
+  };
+  const secondTry: Step = {
+    type: 'branch',
+    tried: { row: 0, col: 3, value: 2 },
+    outcome: 'exhausted',
+    steps: [
+      { type: 'assign', row: 0, col: 5, value: 8 },
+      inner,
+      { type: 'branch', tried: { row: 0, col: 6, value: 9 }, outcome: 'invalid', steps: [] },
+    ],
+  };
+  const t: Trace = {
+    ...trace,
+    version: '1.3',
+    steps: [
+      { type: 'assign', row: 0, col: 2, value: 4 },
+      firstTry,
+      secondTry,
+      { type: 'assign', row: 0, col: 3, value: 1, attempt: true },
+      { type: 'assign', row: 0, col: 5, value: 2 },
+    ],
+  };
+  const row0 = (path: Path) => gridAtPath(t, path)[0]!.map((c) => c.value);
+
+  it('a branch changes nothing on its line', () => {
+    expect(gridAt(t, 2)).toEqual(gridAt(t, 1));
+    expect(gridAt(t, 3)).toEqual(gridAt(t, 1));
+    expect(row0([5])).toEqual([5, 3, 4, 1, 7, 2, 0, 0, 0]);
+  });
+
+  it('entering a branch places its tried digit, then plays its own steps', () => {
+    expect(row0([2, 0])).toEqual([5, 3, 4, 6, 7, 0, 0, 0, 0]);
+    expect(row0([2, 1])).toEqual([5, 3, 4, 6, 7, 1, 0, 0, 0]);
+    expect(gridAtPath(t, [2, 2])[0]![6]).toEqual({ value: 0, given: false, candidates: [] });
+    expect(gridAtPath(t, [2, 0])[0]![3]).toEqual({ value: 6, given: false, candidates: null });
+  });
+
+  it('nested branches start from their parent branch', () => {
+    expect(row0([3, 1])).toEqual([5, 3, 4, 2, 7, 8, 0, 0, 0]);
+    expect(row0([3, 2, 0])).toEqual([5, 3, 4, 2, 7, 8, 1, 0, 0]);
+    expect(row0([3, 2, 1])).toEqual([5, 3, 4, 2, 7, 8, 1, 9, 0]);
+    expect(row0([3, 3, 0])).toEqual([5, 3, 4, 2, 7, 8, 9, 0, 0]);
+    // Back on the branch's own line, the nested branch left nothing behind.
+    expect(row0([3, 2])).toEqual(row0([3, 1]));
+  });
+
+  it('clamps paths to the nearest valid position', () => {
+    expect(clampPath(t, [])).toEqual([0]);
+    expect(clampPath(t, [-1])).toEqual([0]);
+    expect(clampPath(t, [NaN])).toEqual([0]);
+    expect(clampPath(t, [99])).toEqual([5]);
+    expect(clampPath(t, [2.7])).toEqual([2]);
+    expect(clampPath(t, [1, 4])).toEqual([1]); // step 1 is not a branch
+    expect(clampPath(t, [0, 1])).toEqual([0]);
+    expect(clampPath(t, [2, 99])).toEqual([2, 2]);
+    expect(clampPath(t, [3, 3, 5])).toEqual([3, 3, 0]);
+    expect(clampPath(t, [3, 1, 1])).toEqual([3, 1]);
+    expect(gridAtPath(t, [1, 4])).toEqual(gridAt(t, 1));
+  });
+
+  it('stepAtPath gives the step that produced the grid, or the branch just entered', () => {
+    expect(stepAtPath(t, [0])).toBeNull();
+    expect(stepAtPath(t, [2])).toBe(firstTry);
+    expect(stepAt(t, 2)).toBe(firstTry);
+    expect(stepAtPath(t, [2, 0])).toBe(firstTry);
+    expect(stepAtPath(t, [2, 1])).toEqual({ type: 'assign', row: 0, col: 5, value: 1 });
+    expect(stepAtPath(t, [3, 2, 0])).toBe(inner);
+  });
+
+  it('branchesOn and lineAt follow the path', () => {
+    expect(branchesOn(t, [4])).toEqual([]);
+    expect(lineAt(t, [4])).toBe(t.steps);
+    expect(branchesOn(t, [3, 2, 1])).toEqual([secondTry, inner]);
+    expect(lineAt(t, [3, 2, 1])).toBe(inner.steps);
+  });
+
+  it('enters and leaves branches', () => {
+    expect(enterPath(t, [2])).toEqual([2, 0]);
+    expect(enterPath(t, [3, 2])).toEqual([3, 2, 0]);
+    expect(enterPath(t, [1])).toBeNull();
+    expect(enterPath(t, [2, 0])).toBeNull();
+    expect(exitPath(t, [3, 2, 1])).toEqual([3, 2]);
+    expect(exitPath(t, [2, 0])).toEqual([2]);
+    expect(exitPath(t, [4])).toBeNull();
+  });
+
+  /** Every valid path of the trace, depth first. */
+  const allPaths = (line: readonly Step[], prefix: number[] = []): Path[] =>
+    Array.from({ length: line.length + 1 }, (_, p) => {
+      const step = line[p - 1];
+      const here = [...prefix, p];
+      return step?.type === 'branch' ? [here, ...allPaths(step.steps, here)] : [here];
+    }).flat();
+
+  it('every path is valid, deterministic and exactly reversible', () => {
+    const paths = allPaths(t.steps);
+    expect(paths).toHaveLength(6 + 3 + 4 + 2 + 1);
+    const grids = paths.map((p) => gridAtPath(t, p));
+    paths.forEach((p, i) => {
+      expect(clampPath(t, p)).toEqual(p);
+      // Visiting every other path first changes nothing.
+      paths.forEach((q) => gridAtPath(t, q));
+      expect(gridAtPath(t, p)).toEqual(grids[i]);
+    });
   });
 });
