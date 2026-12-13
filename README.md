@@ -6,6 +6,8 @@ Petite application web qui rejoue, étape par étape, la résolution d'un Sudoku
 
 Ouvrir directement une trace : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-difficile.json (à l'étape 7, une élimination de candidat : `&step=7`)
 
+Avec les essais ratés en variantes (format 1.3) : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-variantes.json
+
 ## Lancer le serveur
 
 Prérequis : [Node.js](https://nodejs.org/) 22.12 ou plus récent (`node --version` pour vérifier).
@@ -104,12 +106,13 @@ Comme une partie d'échecs commentée : `steps` est la ligne principale, le chem
 
 Exemples dans `public/examples/` :
 - `example.json` : la grille classique, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) (chargée par « Charger l'exemple ») ;
-- `norvig-difficile.json` : une grille plus difficile, avec les éliminations de candidats, les essais ratés et les retours arrière du solveur.
+- `norvig-difficile.json` (version 1.2) : une grille plus difficile, avec les éliminations de candidats, les essais ratés et les retours arrière du solveur, à plat ;
+- `norvig-variantes.json` (version 1.3) : la même résolution, les essais ratés en variantes (19 essais ratés, 6 essais réussis) : 108 étapes sur la ligne principale au lieu de 367, sans étapes d'annulation.
 
-Ces deux fichiers sont produits par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application. L'option `--candidates` ajoute les étapes de candidats (version 1.2) :
+Ces fichiers sont produits par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application. L'option `--candidates` ajoute les étapes de candidats (version 1.2), l'option `--variations` écrit les essais ratés en variantes (version 1.3) :
 
 ```sh
-python3 tools/norvig_trace.py [--candidates] '<grille sur 81 caractères>' sortie.json
+python3 tools/norvig_trace.py [--candidates] [--variations] '<grille sur 81 caractères>' sortie.json
 ```
 
 ## Schéma JSON

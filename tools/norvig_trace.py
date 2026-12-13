@@ -1,6 +1,6 @@
 """Norvig's Sudoku solver (https://norvig.com/sudoku.py), ported to Python 3,
 instrumented to emit a trace in the Sudoku Replay Viewer JSON format
-(v1.1, or v1.2 with --candidates).
+(v1.1, v1.2 with --candidates, v1.3 with --variations).
 
 The algorithm (assign / eliminate / search) is unchanged. Instrumentation:
 - each time an initially-empty square is reduced to a single value, an
@@ -18,10 +18,18 @@ To keep the trace readable, a candidate step is only emitted when it changes
 what the viewer shows. The viewer never shows a digit already placed in the
 cell's row, column or block, so those trivial eliminations are left out.
 
+With --variations (v1.3), failed branches become nested variations instead
+of being undone: each value search() tries that fails is a "branch" step with
+its own steps (and sub-branches), hanging where it was tried; the value that
+works is an "assign" marked "attempt": true, followed by its steps on the same
+line. No unassign / restoreCandidate steps are written. Norvig's propagation
+is recursive, not in waves, so steps carry no "wave". The trace gets a
+"result" ("solved" or "noSolution").
+
 Not part of the viewer app: it lives in tools/ so the app itself keeps no
 solving logic. Do not import it from src/.
 
-Usage: python3 tools/norvig_trace.py [--candidates] <puzzle-81-chars> <output.json>
+Usage: python3 tools/norvig_trace.py [--candidates] [--variations] <puzzle-81-chars> <output.json>
 """
 import json
 import sys
@@ -42,8 +50,11 @@ peers = {s: sorted(set(sum(units[s], [])) - {s}) for s in squares}  # sorted: de
 LOG = '_log'      # list of (square, digit) in the order squares became fixed
 EMPTY = '_empty'  # squares empty in the initial puzzle
 SCHEMA_URL = 'https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json'
-EVENTS = []       # global, chronological: (type, square, digit or candidates)
+EVENTS = []       # main line, chronological: (type, square, digit or candidates), or branch dicts
+LINE = EVENTS     # the line events go to: the main line, or the branch being tried (--variations)
 CANDIDATES = False  # --candidates: also emit candidate steps (v1.2)
+VARIATIONS = False  # --variations: failed branches as nested "branch" steps (v1.3)
+SKIP = None       # (square, digit) of the try being placed: its own assign is not repeated in the branch
 
 class Shown:
     """What the viewer displays after the events emitted so far."""
@@ -65,7 +76,11 @@ SHOWN = Shown()
 
 def emit(kind, s, x):
     """Records an event and updates what the viewer shows."""
-    EVENTS.append((kind, s, x))
+    global SKIP
+    if kind == 'assign' and SKIP == (s, x):
+        SKIP = None  # the branch's tried digit: already placed by its "try"
+        return
+    LINE.append((kind, s, x))
     if kind == 'assign':
         SHOWN.value[s], SHOWN.listed[s] = int(x), None
     else:
@@ -140,6 +155,11 @@ def search(values):
     for d in values[s]:
         copy = values.copy()
         copy[LOG] = list(values[LOG])
+        if VARIATIONS:
+            result = search_branch(values, copy, s, d)
+            if result:
+                return result
+            continue
         result = search(assign(copy, s, d))
         if result:
             return result
@@ -152,43 +172,105 @@ def search(values):
                 emit_candidates('restoreCandidate', s2, values[s2])
     return False
 
+def search_branch(values, copy, s, d):
+    """--variations: tries d in s as a branch of the current line.
+    On failure the branch stays as a "branch" step and the viewer's state is
+    put back as it was; on success its steps move onto the line, after an
+    assign marked "attempt"."""
+    global LINE, SKIP
+    parent = LINE
+    branch = {'try': (s, d), 'outcome': None, 'steps': []}
+    parent.append(branch)
+    saved = (dict(SHOWN.value), dict(SHOWN.listed))
+    LINE = branch['steps']
+    SHOWN.value[s], SHOWN.listed[s] = int(d), None  # the try is placed
+    SKIP = (s, d)
+    tried = assign(copy, s, d)
+    SKIP = None
+    result = search(tried)
+    LINE = parent
+    if result:
+        parent.pop()
+        parent.append(('attempt', s, d))
+        parent.extend(branch['steps'])
+        return result
+    branch['outcome'] = 'invalid' if tried is False else 'exhausted'
+    SHOWN.value, SHOWN.listed = saved
+    return False
+
 def solve(grid):
     return search(parse_grid(grid))
 
 def to_trace(grid, values):
     gv = grid_values(grid)
     puzzle = [[int(gv[r + c]) if gv[r + c] in digits else 0 for c in cols] for r in rows]
-    def step(kind, s, x):
-        rc = {'row': rows.index(s[0]), 'col': cols.index(s[1])}
+    def cell(s):
+        return {'row': rows.index(s[0]), 'col': cols.index(s[1])}
+    def step(e):
+        if isinstance(e, dict):
+            s, d = e['try']
+            return {'type': 'branch', 'try': {**cell(s), 'value': int(d)},
+                    'outcome': e['outcome'], 'steps': [step(x) for x in e['steps']]}
+        kind, s, x = e
+        if kind == 'attempt':
+            return {'type': 'assign', **cell(s), 'value': int(x), 'attempt': True}
         if kind == 'assign':
-            return {'type': 'assign', **rc, 'value': int(x)}
-        return {'type': kind, **rc, 'candidates': sorted(int(c) for c in x)}
-    steps = [step(*e) for e in EVENTS]
+            return {'type': 'assign', **cell(s), 'value': int(x)}
+        return {'type': kind, **cell(s), 'candidates': sorted(int(c) for c in x)}
+    steps = [step(e) for e in EVENTS]
+    if VARIATIONS:
+        return {'version': '1.3', 'result': 'solved' if values else 'noSolution', 'puzzle': puzzle, 'steps': steps}
     return {'version': '1.2' if CANDIDATES else '1.1', 'puzzle': puzzle, 'steps': steps}
 
 def check(grid, values, trace):
     """Replaying the trace must give the solution, and never touch a given square."""
     for u in unitlist:
         assert {values[s] for s in u} == set(digits), 'solution is valid'
+    def replay(steps, g):
+        """Replays a line on g; a branch is replayed on a copy, with its try placed."""
+        for st in steps:
+            if st['type'] == 'branch':
+                r, c = st['try']['row'], st['try']['col']
+                assert trace['puzzle'][r][c] == 0 and g[r][c] == 0, 'a branch tries an empty square'
+                inner = [row[:] for row in g]
+                inner[r][c] = st['try']['value']
+                replay(st['steps'], inner)
+                continue
+            r, c = st['row'], st['col']
+            assert trace['puzzle'][r][c] == 0, 'never touches a given square'
+            if st['type'] in ('assign', 'eliminateCandidate', 'restoreCandidate'):
+                assert g[r][c] == 0, f"{st['type']} only on an empty square"
+            if st['type'] in ('assign', 'unassign'):
+                g[r][c] = st.get('value', 0)
     g = [row[:] for row in trace['puzzle']]
-    for st in trace['steps']:
-        r, c = st['row'], st['col']
-        assert trace['puzzle'][r][c] == 0, 'never touches a given square'
-        if st['type'] in ('assign', 'eliminateCandidate', 'restoreCandidate'):
-            assert g[r][c] == 0, f"{st['type']} only on an empty square"
-        if st['type'] in ('assign', 'unassign'):
-            g[r][c] = st.get('value', 0)
+    replay(trace['steps'], g)
     for r, row in enumerate(rows):
         for c, col in enumerate(cols):
             assert g[r][c] == int(values[row + col]), 'replay ends on the solution'
 
+def format_steps(steps, indent):
+    """One step per line; a branch opens its own indented list of steps."""
+    pad = ' ' * indent
+    out = []
+    for st in steps:
+        if st['type'] != 'branch':
+            out.append(pad + json.dumps(st))
+            continue
+        head = {k: v for k, v in st.items() if k != 'steps'}
+        out.append(pad + json.dumps(head)[:-1] + ', "steps": [' +
+                   ('\n' + format_steps(st['steps'], indent + 2) + '\n' + pad if st['steps'] else '') + ']}')
+    return ',\n'.join(out)
+
 def write_trace(trace, path):
     lines = ['{', '  "$schema": ' + json.dumps(SCHEMA_URL) + ',',
-             '  "version": ' + json.dumps(trace['version']) + ',', '  "puzzle": [',
-             ',\n'.join('    ' + json.dumps(r) for r in trace['puzzle']),
-             '  ],', '  "steps": [',
-             ',\n'.join('    ' + json.dumps(s) for s in trace['steps']),
-             '  ]', '}', '']
+             '  "version": ' + json.dumps(trace['version']) + ',']
+    if 'result' in trace:
+        lines.append('  "result": ' + json.dumps(trace['result']) + ',')
+    lines += ['  "puzzle": [',
+              ',\n'.join('    ' + json.dumps(r) for r in trace['puzzle']),
+              '  ],', '  "steps": [',
+              format_steps(trace['steps'], 4),
+              '  ]', '}', '']
     with open(path, 'w') as f:
         f.write('\n'.join(lines))
 
@@ -197,6 +279,9 @@ if __name__ == '__main__':
     if '--candidates' in args:
         CANDIDATES = True
         args.remove('--candidates')
+    if '--variations' in args:
+        VARIATIONS = True
+        args.remove('--variations')
     grid, out = args
     values = solve(grid)
     if not values:
@@ -205,6 +290,9 @@ if __name__ == '__main__':
     check(grid, values, trace)
     write_trace(trace, out)
     counts = {}
-    for st in trace['steps']:
-        counts[st['type']] = counts.get(st['type'], 0) + 1
-    print(f'{out}: {len(trace["steps"])} steps', counts)
+    def count(steps):
+        for st in steps:
+            counts[st['type']] = counts.get(st['type'], 0) + 1
+            count(st.get('steps', []))
+    count(trace['steps'])
+    print(f'{out}: {len(trace["steps"])} steps on the main line, all lines:', counts)
