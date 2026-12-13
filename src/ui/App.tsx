@@ -21,6 +21,7 @@ import {
   stepAtPath,
   type Path,
 } from '../replay/engine';
+import { afterBranch, readingOrder } from '../replay/reading';
 import { Controls } from './Controls';
 import { fetchText } from './fetchText';
 import { SudokuGrid } from './SudokuGrid';
@@ -33,6 +34,8 @@ export function App() {
   // Where the replay stands: one number per line, from the main line down (see Path).
   const [path, setPath] = useState<Path>([0]);
   const [showCandidates, setShowCandidates] = useState(true);
+  // « Tout dérouler »: Next plays every failed attempt in turn (reading order) instead of staying on one line.
+  const [unfold, setUnfold] = useState(true);
 
   // Address from the page link (?trace=…), read once when the page opens.
   const [initialAddress] = useState(() => traceParam(window.location.search));
@@ -115,24 +118,43 @@ export function App() {
     [trace],
   );
 
-  // Moves along the current line (the main line, or the branch the replay is in).
+  // The current line: the main line, or the branch the replay is in.
   const position = path.at(-1) ?? 0;
-  const moveTo = useCallback((n: number) => goTo([...path.slice(0, -1), n]), [goTo, path]);
   const line = trace ? lineAt(trace, path) : [];
-  const entry = trace ? enterPath(trace, path) : null;
-  const exit = trace ? exitPath(trace, path) : null;
+  const hasBranches = useMemo(() => trace?.steps.some((s) => s.type === 'branch') ?? false, [trace]);
+  const order = useMemo(() => (trace && hasBranches ? readingOrder(trace) : null), [trace, hasBranches]);
+  const flat = unfold ? order : null;
 
-  // Keyboard navigation: ← → step, Home/End jump along the current line, ↓ enters a branch, ↑ leaves it.
+  // What the buttons, slider and ← → move along: every position in reading order
+  // (« Tout dérouler »), or the current line only (« Ligne principale », or a trace without branches).
+  const nav = flat
+    ? { position: flat.indexOf(path), last: flat.paths.length - 1 }
+    : { position, last: line.length };
+  const moveTo = useCallback(
+    (n: number) => {
+      if (!flat) return goTo([...path.slice(0, -1), n]);
+      const target = flat.paths[Math.min(Math.max(n, 0), flat.paths.length - 1)];
+      if (target) goTo(target);
+    },
+    [flat, goTo, path],
+  );
+
+  const entry = trace ? enterPath(trace, path) : null;
+  // Leaving a branch: back to its step on its line, or (« Tout dérouler ») on to what follows it.
+  const after = flat ? afterBranch(flat, path) : null;
+  const exit = flat ? (after === null ? null : flat.paths[after]!) : trace ? exitPath(trace, path) : null;
+
+  // Keyboard navigation: ← → step, Home/End jump, ↓ enters a branch, ↑ leaves it.
   useEffect(() => {
     if (!trace) return;
     const onKey = (e: KeyboardEvent) => {
       // Leave keys alone while typing an address; buttons, slider and switch keep the shortcuts.
       if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
       const actions: Record<string, () => void> = {
-        ArrowLeft: () => moveTo(position - 1),
-        ArrowRight: () => moveTo(position + 1),
+        ArrowLeft: () => moveTo(nav.position - 1),
+        ArrowRight: () => moveTo(nav.position + 1),
         Home: () => moveTo(0),
-        End: () => moveTo(line.length),
+        End: () => moveTo(nav.last),
         ...(entry && { ArrowDown: () => goTo(entry) }),
         ...(exit && { ArrowUp: () => goTo(exit) }),
       };
@@ -144,7 +166,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [trace, position, line.length, entry, exit, goTo, moveTo]);
+  }, [trace, nav.position, nav.last, entry, exit, goTo, moveTo]);
 
   const grid = useMemo(() => (trace ? gridAtPath(trace, path) : null), [trace, path]);
   const current = trace ? stepAtPath(trace, path) : null;
@@ -154,7 +176,6 @@ export function App() {
     return candidateChange(before, stepAtPath(trace, path));
   }, [trace, path, position]);
   const branches = trace ? branchesOn(trace, path) : [];
-  const hasBranches = useMemo(() => trace?.steps.some((s) => s.type === 'branch') ?? false, [trace]);
 
   return (
     <main className="app">
@@ -181,31 +202,27 @@ export function App() {
 
       {trace && grid ? (
         <section className="viewer">
-          <label className="switch">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={showCandidates}
-              onChange={(e) => {
-                setShowCandidates(e.target.checked);
-              }}
-            />
-            <span className="switch-track" aria-hidden="true" />
-            Afficher les candidats
-          </label>
+          <div className="switches">
+            <Switch checked={showCandidates} onChange={setShowCandidates} label="Afficher les candidats" />
+            {hasBranches && <Switch checked={unfold} onChange={setUnfold} label="Tout dérouler" />}
+          </div>
           <SudokuGrid grid={grid} highlight={current} change={change} showCandidates={showCandidates} />
           <Controls
-            position={position}
-            last={line.length}
+            position={nav.position}
+            last={nav.last}
+            onGoTo={moveTo}
+            line={flat ? { position, last: line.length } : null}
+            spans={flat?.spans ?? null}
             step={current}
             change={change}
-            onGoTo={moveTo}
+            atLineStart={position === 0}
             branches={branches}
             variations={
               hasBranches
                 ? {
                     onEnter: entry ? () => goTo(entry) : null,
                     onExit: exit ? () => goTo(exit) : null,
+                    exitSkips: flat !== null,
                   }
                 : null
             }
@@ -215,6 +232,23 @@ export function App() {
         <p className="empty">Chargez un fichier de trace JSON pour commencer.</p>
       )}
     </main>
+  );
+}
+
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <label className="switch">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(e) => {
+          onChange(e.target.checked);
+        }}
+      />
+      <span className="switch-track" aria-hidden="true" />
+      {label}
+    </label>
   );
 }
 

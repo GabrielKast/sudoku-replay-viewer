@@ -1,25 +1,38 @@
 import type { BranchOutcome, BranchStep, Step } from '../model/trace';
 import { stepCell } from '../replay/engine';
+import type { BranchSpan } from '../replay/reading';
 import type { CandidateChange } from '../replay/candidates';
 
 interface Props {
-  /** Position on the current line (the main line, or the branch the replay is in). */
+  /** Position the buttons and slider move along: on the current line, or in the reading order (« Tout dérouler »). */
   position: number;
-  /** Number of steps of the current line. */
   last: number;
+  onGoTo: (position: number) => void;
+  /** In « Tout dérouler »: the position on the current line, shown under the overall one. Null otherwise. */
+  line: { position: number; last: number } | null;
+  /** In « Tout dérouler »: where the failed attempts are, drawn under the slider. */
+  spans: readonly BranchSpan[] | null;
   step: Step | null;
   /** For candidate steps: digits removed or restored. */
   change: CandidateChange | null;
-  /** Goes to a position on the current line. */
-  onGoTo: (position: number) => void;
+  /** At position 0 of the current line (inside a branch: its tried digit just placed). */
+  atLineStart: boolean;
   /** The branches the replay is in, outermost first. */
   branches: readonly BranchStep[];
-  /** Enter / leave controls, for traces with branches (null otherwise); a null action is disabled. */
-  variations: { onEnter: (() => void) | null; onExit: (() => void) | null } | null;
+  /**
+   * Enter / leave controls, for traces with branches (null otherwise); a null action is disabled.
+   * `exitSkips`: leaving goes on past the branch (« Tout dérouler ») instead of back to its step.
+   */
+  variations: { onEnter: (() => void) | null; onExit: (() => void) | null; exitSkips: boolean } | null;
 }
 
-export function Controls({ position, last, step, change, onGoTo, branches, variations }: Props) {
+export function Controls(props: Props) {
+  const { position, last, onGoTo, line, spans, step, change, atLineStart, branches, variations } = props;
   const inside = branches.at(-1);
+  const lineText = `Étape ${String(line?.position ?? position)} / ${String(line?.last ?? last)}${
+    inside ? ` dans l'essai ${cellName(inside.tried)} = ${String(inside.tried.value)}` : ''
+  }${branches.length > 1 ? ` (profondeur ${String(branches.length)})` : ''}`;
+  const exitTitle = variations?.exitSkips ? "Passer la fin de l'essai (↑)" : "Sortir de l'essai (↑)";
   const atStart = position === 0;
   const atEnd = position === last;
 
@@ -45,29 +58,41 @@ export function Controls({ position, last, step, change, onGoTo, branches, varia
           <button onClick={variations.onEnter ?? undefined} disabled={!variations.onEnter} title="Entrer dans l'essai (↓)">
             ↳ Entrer dans l'essai
           </button>
-          <button onClick={variations.onExit ?? undefined} disabled={!variations.onExit} title="Sortir de l'essai (↑)">
-            ↰ Sortir de l'essai
+          <button onClick={variations.onExit ?? undefined} disabled={!variations.onExit} title={exitTitle}>
+            {variations.exitSkips ? "⤼ Passer la fin de l'essai" : "↰ Sortir de l'essai"}
           </button>
         </div>
       )}
 
-      <input
-        type="range"
-        min={0}
-        max={last}
-        value={position}
-        onChange={(e) => onGoTo(Number(e.target.value))}
-        aria-label="Aller à l'étape"
-        disabled={last === 0}
-      />
+      <div className="slider">
+        <input
+          type="range"
+          min={0}
+          max={last}
+          value={position}
+          onChange={(e) => onGoTo(Number(e.target.value))}
+          aria-label="Aller à l'étape"
+          disabled={last === 0}
+        />
+        {spans && last > 0 && (
+          <div className="bands" aria-hidden="true">
+            {spans.map((s, i) => (
+              <span
+                key={i}
+                className="band"
+                style={{ left: `${String((s.start / last) * 100)}%`, width: `calc(${String(((s.end - s.start) / last) * 100)}% + 2px)` }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
 
       <p className="progress" aria-live="polite">
-        Étape {position} / {last}
-        {inside && ` dans l'essai ${cellName(inside.tried)} = ${String(inside.tried.value)}`}
-        {branches.length > 1 && ` (profondeur ${String(branches.length)})`}
+        {line ? `Position ${String(position)} / ${String(last)}` : lineText}
       </p>
+      {line && <p className="line-info">{lineText}</p>}
       <p className="step-info">
-        {describeStep(step, change, position === 0)}
+        {describeStep(step, change, atLineStart)}
       </p>
     </div>
   );

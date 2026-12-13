@@ -40,7 +40,10 @@ Le switch « Afficher les candidats » (activé par défaut) montre les candidat
 
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End). Ils se déplacent sur la ligne en cours : la ligne principale, ou l'essai raté dans lequel on est entré.
 
-Essais ratés (traces 1.3) : sur une étape d'essai raté, « Entrer dans l'essai » (↓) ouvre l'essai, la valeur essayée posée ; « Sortir de l'essai » (↑) revient à l'étape de l'essai sur sa ligne. Un essai peut en contenir d'autres.
+Essais ratés (traces 1.3) : le switch « Tout dérouler » (activé par défaut, affiché seulement si la trace contient des essais ratés) choisit comment on avance.
+- **Tout dérouler** : Suivant entre dans chaque essai raté, le joue jusqu'au bout, puis reprend la ligne après lui ; Précédent fait le chemin inverse. Le curseur couvre toutes les positions (« Position 96 / 320 », avec l'étape de la ligne en cours en dessous) et des bandes rouges sous le curseur montrent où sont les essais ratés, plus foncées pour les essais imbriqués. « Passer la fin de l'essai » (↑) saute à ce qui suit l'essai en cours.
+- **Ligne principale** (switch désactivé) : les boutons, le curseur et les flèches restent sur la ligne en cours. Sur une étape d'essai raté, « Entrer dans l'essai » (↓) l'ouvre, la valeur essayée posée ; « Sortir de l'essai » (↑) revient à l'étape de l'essai sur sa ligne.
+- Un essai peut en contenir d'autres. Dans les deux modes, ↓ entre dans l'essai affiché.
 
 ## Format JSON (v1.3)
 

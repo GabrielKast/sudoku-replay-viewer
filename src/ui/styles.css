@@ -307,8 +307,44 @@ button:disabled {
   gap: 8px;
 }
 
+.slider {
+  width: 100%;
+}
+
 .controls input[type='range'] {
   width: 100%;
+  margin: 0;
+}
+
+/* Failed attempts under the slider (« Tout dérouler »); nested ones overlap, so they look darker.
+   Inset by half a thumb so a band lines up with the thumb positions it covers. */
+.bands {
+  position: relative;
+  height: 8px;
+  margin: 4px 8px 0;
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--removed);
+  opacity: 0.3;
+}
+
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+}
+
+.line-info {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .progress {
