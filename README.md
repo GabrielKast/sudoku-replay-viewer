@@ -30,7 +30,7 @@ Trois façons de charger une trace :
 - **une adresse** (URL) saisie dans le champ prévu, par exemple un fichier sur GitHub (`https://raw.githubusercontent.com/…/trace.json`) ;
 - **un lien** vers le viewer contenant `?trace=<adresse>` : la trace s'ouvre directement. Après un chargement par adresse, la barre d'adresse du navigateur contient ce lien, prêt à être partagé.
 
-Pour ouvrir une trace à une étape précise, ajoutez `&step=<numéro>` au lien, par exemple `?trace=examples/norvig-difficile.json&step=7`. Pendant la navigation, la barre d'adresse suit l'étape affichée : il suffit de copier le lien pour partager le moment exact.
+Pour ouvrir une trace à une étape précise, ajoutez `&step=<numéro>` au lien, par exemple `?trace=examples/norvig-difficile.json&step=7`. Dans un essai raté (version 1.3), le numéro est un chemin : `&step=84.12` est l'étape 12 de l'essai qui est l'étape 84 de la ligne principale (`84.0` : la valeur essayée vient d'être posée), `&step=84.20.3` l'étape 3 d'un essai imbriqué. Pendant la navigation, la barre d'adresse suit l'étape affichée : il suffit de copier le lien pour partager le moment exact.
 
 Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/norvig-difficile.json`) désigne un fichier servi avec l'application.
 
@@ -38,7 +38,9 @@ Le switch « Afficher les candidats » (activé par défaut) montre les candidat
 - si la trace n'a pas donné de liste pour la case, les chiffres absents de sa ligne, de sa colonne et de son bloc ;
 - si elle en a donné une, cette liste telle quelle (version 1 de l'affichage, par défaut). Voir la question ouverte plus bas sur la version 2.
 
-Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End).
+Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End). Ils se déplacent sur la ligne en cours : la ligne principale, ou l'essai raté dans lequel on est entré.
+
+Essais ratés (traces 1.3) : sur une étape d'essai raté, « Entrer dans l'essai » (↓) ouvre l'essai, la valeur essayée posée ; « Sortir de l'essai » (↑) revient à l'étape de l'essai sur sa ligne. Un essai peut en contenir d'autres.
 
 ## Format JSON (v1.3)
 
@@ -94,7 +96,7 @@ Comme une partie d'échecs commentée : `steps` est la ligne principale, le chem
 - `wave` (facultatif, entier ≥ 1, sur toute étape sauf `branch`) : la vague à laquelle l'étape appartient. Les numéros de vague sont comptés le long de leur ligne ; ils repartent à 1 dans chaque branche. Des étapes consécutives d'une ligne avec le même numéro forment une vague. Affichage seulement.
 - `result` (facultatif, en tête de fichier) : comment la résolution s'est terminée : `solved`, `noSolution` (tous les essais ont échoué : la ligne principale s'arrête au calme ou sur une case sans candidat, et les essais sont des `branch` de premier niveau) ou `stopped` (limite atteinte ou interruption). Affichage seulement.
 - `unassign` et `restoreCandidate` restent valides en 1.3, y compris dans les branches.
-- Pour l'instant, le viewer montre une branche comme une étape de sa ligne (la case essayée est mise en évidence) mais ne permet pas encore d'y entrer.
+- Le viewer montre une branche comme une étape de sa ligne (la case essayée est mise en évidence) ; on peut y entrer et en sortir (voir « Utilisation »).
 
 Exemples dans `public/examples/` :
 - `example.json` : la grille classique, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) (chargée par « Charger l'exemple ») ;

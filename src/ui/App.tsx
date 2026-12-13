@@ -1,9 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadTraceFromText } from '../model/loadTrace';
 import type { Trace } from '../model/trace';
-import { resolveTraceUrl, STEP_PARAM, stepParam, TRACE_PARAM, traceParam, withParam } from '../model/traceUrl';
+import {
+  resolveTraceUrl,
+  STEP_PARAM,
+  stepParam,
+  stepValue,
+  TRACE_PARAM,
+  traceParam,
+  withParam,
+} from '../model/traceUrl';
 import { candidateChange } from '../replay/candidates';
-import { clampPosition, gridAt, lastPosition, stepAt } from '../replay/engine';
+import {
+  branchesOn,
+  clampPath,
+  enterPath,
+  exitPath,
+  gridAtPath,
+  lineAt,
+  stepAtPath,
+  type Path,
+} from '../replay/engine';
 import { Controls } from './Controls';
 import { fetchText } from './fetchText';
 import { SudokuGrid } from './SudokuGrid';
@@ -13,7 +30,8 @@ export function App() {
   const [trace, setTrace] = useState<Trace | null>(null);
   const [source, setSource] = useState<string>('');
   const [errors, setErrors] = useState<readonly string[]>([]);
-  const [position, setPosition] = useState(0);
+  // Where the replay stands: one number per line, from the main line down (see Path).
+  const [path, setPath] = useState<Path>([0]);
   const [showCandidates, setShowCandidates] = useState(true);
 
   // Address from the page link (?trace=…), read once when the page opens.
@@ -23,14 +41,14 @@ export function App() {
   // Each load gets a number; a slow download is ignored if another load started after it.
   const lastRequest = useRef(0);
 
-  /** Validates and shows a trace, at step `startAt` (clamped). Returns whether it was accepted. */
-  const load = useCallback((text: string, name: string, startAt = 0): boolean => {
+  /** Validates and shows a trace, at position `startAt` (clamped). Returns whether it was accepted. */
+  const load = useCallback((text: string, name: string, startAt: Path = [0]): boolean => {
     const result = loadTraceFromText(text);
     if (result.ok) {
       setTrace(result.trace);
       setSource(name);
       setErrors([]);
-      setPosition(clampPosition(result.trace, startAt));
+      setPath(clampPath(result.trace, startAt));
     } else {
       setErrors(result.errors);
     }
@@ -49,7 +67,7 @@ export function App() {
 
   /** Shows the outcome of a download, unless a newer load has started since. */
   const finishDownload = useCallback(
-    (address: string, outcome: Download, request: number, startAt = 0) => {
+    (address: string, outcome: Download, request: number, startAt: Path = [0]) => {
       if (request !== lastRequest.current) return;
       setLoading(false);
       if (!outcome.ok) {
@@ -77,38 +95,46 @@ export function App() {
     const request = ++lastRequest.current;
     const controller = new AbortController();
     void download(initialAddress, controller.signal).then((outcome) => {
-      if (!controller.signal.aborted) finishDownload(initialAddress, outcome, request, initialStep ?? 0);
+      if (!controller.signal.aborted) finishDownload(initialAddress, outcome, request, initialStep ?? [0]);
     });
     return () => {
       controller.abort();
     };
   }, [initialAddress, initialStep, finishDownload]);
 
-  // Keep ?step= in the page link in sync with the shown step, so the link reopens it.
+  // Keep ?step= in the page link in sync with the shown position (e.g. 84.12), so the link reopens it.
   useEffect(() => {
     if (!trace) return;
-    const value = position > 0 ? String(position) : null;
-    window.history.replaceState(null, '', withParam(window.location.href, STEP_PARAM, value));
-  }, [trace, position]);
+    window.history.replaceState(null, '', withParam(window.location.href, STEP_PARAM, stepValue(path)));
+  }, [trace, path]);
 
   const goTo = useCallback(
-    (p: number) => {
-      if (trace) setPosition(clampPosition(trace, p));
+    (p: Path) => {
+      if (trace) setPath(clampPath(trace, p));
     },
     [trace],
   );
 
-  // Keyboard navigation: ← → step, Home/End jump.
+  // Moves along the current line (the main line, or the branch the replay is in).
+  const position = path.at(-1) ?? 0;
+  const moveTo = useCallback((n: number) => goTo([...path.slice(0, -1), n]), [goTo, path]);
+  const line = trace ? lineAt(trace, path) : [];
+  const entry = trace ? enterPath(trace, path) : null;
+  const exit = trace ? exitPath(trace, path) : null;
+
+  // Keyboard navigation: ← → step, Home/End jump along the current line, ↓ enters a branch, ↑ leaves it.
   useEffect(() => {
     if (!trace) return;
     const onKey = (e: KeyboardEvent) => {
       // Leave keys alone while typing an address; buttons, slider and switch keep the shortcuts.
       if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
       const actions: Record<string, () => void> = {
-        ArrowLeft: () => goTo(position - 1),
-        ArrowRight: () => goTo(position + 1),
-        Home: () => goTo(0),
-        End: () => goTo(lastPosition(trace)),
+        ArrowLeft: () => moveTo(position - 1),
+        ArrowRight: () => moveTo(position + 1),
+        Home: () => moveTo(0),
+        End: () => moveTo(line.length),
+        ...(entry && { ArrowDown: () => goTo(entry) }),
+        ...(exit && { ArrowUp: () => goTo(exit) }),
       };
       const action = actions[e.key];
       if (action) {
@@ -118,14 +144,17 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [trace, position, goTo]);
+  }, [trace, position, line.length, entry, exit, goTo, moveTo]);
 
-  const grid = useMemo(() => (trace ? gridAt(trace, position) : null), [trace, position]);
-  const current = trace ? stepAt(trace, position) : null;
-  const change = useMemo(
-    () => (trace && position > 0 ? candidateChange(gridAt(trace, position - 1), stepAt(trace, position)) : null),
-    [trace, position],
-  );
+  const grid = useMemo(() => (trace ? gridAtPath(trace, path) : null), [trace, path]);
+  const current = trace ? stepAtPath(trace, path) : null;
+  const change = useMemo(() => {
+    if (!trace || position === 0) return null;
+    const before = gridAtPath(trace, [...path.slice(0, -1), position - 1]);
+    return candidateChange(before, stepAtPath(trace, path));
+  }, [trace, path, position]);
+  const branches = trace ? branchesOn(trace, path) : [];
+  const hasBranches = useMemo(() => trace?.steps.some((s) => s.type === 'branch') ?? false, [trace]);
 
   return (
     <main className="app">
@@ -165,7 +194,22 @@ export function App() {
             Afficher les candidats
           </label>
           <SudokuGrid grid={grid} highlight={current} change={change} showCandidates={showCandidates} />
-          <Controls position={position} last={lastPosition(trace)} step={current} change={change} onGoTo={goTo} />
+          <Controls
+            position={position}
+            last={line.length}
+            step={current}
+            change={change}
+            onGoTo={moveTo}
+            branches={branches}
+            variations={
+              hasBranches
+                ? {
+                    onEnter: entry ? () => goTo(entry) : null,
+                    onExit: exit ? () => goTo(exit) : null,
+                  }
+                : null
+            }
+          />
         </section>
       ) : (
         <p className="empty">Chargez un fichier de trace JSON pour commencer.</p>

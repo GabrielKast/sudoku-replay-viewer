@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTraceUrl, stepParam, traceParam, withParam } from './traceUrl';
+import { resolveTraceUrl, stepParam, stepValue, traceParam, withParam } from './traceUrl';
 
 const BASE = 'http://localhost:5173/';
 
@@ -40,15 +40,30 @@ describe('resolveTraceUrl', () => {
 });
 
 describe('stepParam', () => {
-  it('reads a non-negative integer', () => {
-    expect(stepParam('?step=40')).toBe(40);
-    expect(stepParam('?trace=x&step=0')).toBe(0);
+  it('reads a main-line step as a one-number path', () => {
+    expect(stepParam('?step=40')).toEqual([40]);
+    expect(stepParam('?trace=x&step=0')).toEqual([0]);
   });
 
-  it('returns null when absent or not a non-negative integer', () => {
-    for (const bad of ['', '?step=', '?step=-3', '?step=2.5', '?step=abc', '?step=1e3']) {
+  it('reads a step inside branches as a dotted path', () => {
+    expect(stepParam('?step=84.12')).toEqual([84, 12]);
+    expect(stepParam('?step=84.20.3')).toEqual([84, 20, 3]);
+    expect(stepParam('?step=84.0')).toEqual([84, 0]);
+  });
+
+  it('returns null when absent or not dot-separated non-negative integers', () => {
+    for (const bad of ['', '?step=', '?step=-3', '?step=2.', '?step=.5', '?step=1..2', '?step=abc', '?step=1e3']) {
       expect(stepParam(bad)).toBeNull();
     }
+  });
+});
+
+describe('stepValue', () => {
+  it('writes a path with dots, and nothing at the very start', () => {
+    expect(stepValue([84, 12])).toBe('84.12');
+    expect(stepValue([7])).toBe('7');
+    expect(stepValue([0])).toBeNull();
+    expect(stepValue([84, 0])).toBe('84.0');
   });
 });
 

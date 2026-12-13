@@ -14,10 +14,19 @@ export function traceParam(search: string): string | null {
   return value ? value : null;
 }
 
-/** The `?step=` value as a non-negative integer, or null if absent or not one. */
-export function stepParam(search: string): number | null {
+/**
+ * The `?step=` value as a position path: `40` is step 40 of the main line,
+ * `84.12` is step 12 inside the branch that is step 84, and so on.
+ * Null if absent or not dot-separated non-negative integers.
+ */
+export function stepParam(search: string): readonly number[] | null {
   const value = new URLSearchParams(search).get(STEP_PARAM)?.trim() ?? '';
-  return /^\d+$/.test(value) ? Number(value) : null;
+  return /^\d+(\.\d+)*$/.test(value) ? value.split('.').map(Number) : null;
+}
+
+/** The `?step=` value for a position path, or null at the very start ([0]) so the link stays short. */
+export function stepValue(path: readonly number[]): string | null {
+  return path.length === 1 && path[0] === 0 ? null : path.join('.');
 }
 
 export type UrlResult = { readonly ok: true; readonly url: URL } | { readonly ok: false; readonly error: string };
