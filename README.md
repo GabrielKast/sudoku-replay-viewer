@@ -43,7 +43,8 @@ Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (
 Essais ratés (traces 1.3) : le switch « Tout dérouler » (activé par défaut, affiché seulement si la trace contient des essais ratés) choisit comment on avance.
 - **Tout dérouler** : Suivant entre dans chaque essai raté, le joue jusqu'au bout, puis reprend la ligne après lui ; Précédent fait le chemin inverse. Le curseur couvre toutes les positions (« Position 96 / 320 », avec l'étape de la ligne en cours en dessous) et des bandes rouges sous le curseur montrent où sont les essais ratés, plus foncées pour les essais imbriqués. « Passer la fin de l'essai » (↑) saute à ce qui suit l'essai en cours.
 - **Ligne principale** (switch désactivé) : les boutons, le curseur et les flèches restent sur la ligne en cours. Sur une étape d'essai raté, « Entrer dans l'essai » (↓) l'ouvre, la valeur essayée posée ; « Sortir de l'essai » (↑) revient à l'étape de l'essai sur sa ligne.
-- Un essai peut en contenir d'autres. Dans les deux modes, ↓ entre dans l'essai affiché.
+- Un essai peut en contenir d'autres. Dans les deux modes, ↓ entre dans l'essai affiché, et « Essai précédent / suivant » (Page↑ / Page↓) saute à l'essai précédent ou suivant (essai raté, ou essai réussi de la ligne principale).
+- Sous la grille, un bandeau indique où l'on est : « Ligne principale » ou « Essai raté : L4C6 = 3 — une case sans candidat · profondeur 2 », suivi des hypothèses en cours (« Ligne principale › L1C3 = 9 › L4C6 = 3 », en rouge les essais ratés, en bleu les essais réussis). Ces cases sont entourées en pointillé dans la grille, et la grille a un cadre rouge pâle pendant un essai raté. Un essai réussi est décrit « L1C3 ← 9 (essai réussi, après l'échec de 6) ». À la fin de la ligne principale, le bandeau donne le `result` de la trace (« Fin : résolu (2 essais ratés) »).
 
 ## Format JSON (v1.3)
 

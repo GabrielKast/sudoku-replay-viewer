@@ -358,3 +358,55 @@ button:disabled {
   margin: 0;
   color: var(--muted);
 }
+
+/* Attempts (v1.3 traces): frame when inside a failed try, dashed ring on the cells guessed. */
+.grid.in-failed {
+  box-shadow: 0 0 0 5px var(--unassign-bg);
+}
+
+.cell.guess-failed {
+  outline: 2px dashed var(--removed);
+  outline-offset: -5px;
+}
+
+.cell.guess-worked {
+  outline: 2px dashed var(--accent);
+  outline-offset: -5px;
+}
+
+.banner {
+  width: 100%;
+  max-width: calc(var(--cell) * 9 + 6px);
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line-thin);
+  text-align: center;
+}
+
+.banner.failed {
+  border-color: var(--removed);
+  background: var(--unassign-bg);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.banner .crumbs {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.crumb-failed {
+  color: var(--removed);
+}
+
+.crumb-worked {
+  color: var(--accent);
+}
+
+.banner .result {
+  margin-top: 4px;
+  font-weight: 600;
+}

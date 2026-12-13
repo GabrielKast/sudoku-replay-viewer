@@ -1,36 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Step, Trace } from '../model/trace';
 import { clampPath } from './engine';
 import { afterBranch, pathKey, readingOrder } from './reading';
-
-const emptyRow = () => [0, 0, 0, 0, 0, 0, 0, 0, 0];
-const puzzle = [[5, 3, 0, 0, 7, 0, 0, 0, 0], ...Array.from({ length: 8 }, emptyRow)];
-const branch = (row: number, col: number, value: number, steps: Step[]): Step => ({
-  type: 'branch',
-  tried: { row, col, value },
-  outcome: 'invalid',
-  steps,
-});
-
-// Same shape as the engine tests: two failed tries, the second holding two nested ones.
-const t: Trace = {
-  version: '1.3',
-  puzzle,
-  steps: [
-    { type: 'assign', row: 0, col: 2, value: 4 },
-    branch(0, 3, 6, [
-      { type: 'assign', row: 0, col: 5, value: 1 },
-      { type: 'eliminateCandidate', row: 0, col: 6, candidates: [] },
-    ]),
-    branch(0, 3, 2, [
-      { type: 'assign', row: 0, col: 5, value: 8 },
-      branch(0, 6, 1, [{ type: 'assign', row: 0, col: 7, value: 9 }]),
-      branch(0, 6, 9, []),
-    ]),
-    { type: 'assign', row: 0, col: 3, value: 1, attempt: true },
-    { type: 'assign', row: 0, col: 5, value: 2 },
-  ],
-};
+import { t } from './variations.fixture';
 
 describe('readingOrder', () => {
   const order = readingOrder(t);
@@ -59,6 +30,10 @@ describe('readingOrder', () => {
       { start: 10, end: 11, depth: 2 },
       { start: 13, end: 13, depth: 2 },
     ]);
+  });
+
+  it('lists the positions of attempts: branch steps and assigns marked attempt', () => {
+    expect(order.stops.map((i) => pathKey(order.paths[i]!))).toEqual(['2', '3', '3.2', '3.3', '4']);
   });
 
   it('is a plain list for a trace without branches', () => {

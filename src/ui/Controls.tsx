@@ -1,6 +1,7 @@
-import type { BranchOutcome, BranchStep, Step } from '../model/trace';
+import type { Step } from '../model/trace';
 import { stepCell } from '../replay/engine';
 import type { BranchSpan } from '../replay/reading';
+import { OUTCOME_TEXT } from './labels';
 import type { CandidateChange } from '../replay/candidates';
 
 interface Props {
@@ -17,21 +18,24 @@ interface Props {
   change: CandidateChange | null;
   /** At position 0 of the current line (inside a branch: its tried digit just placed). */
   atLineStart: boolean;
-  /** The branches the replay is in, outermost first. */
-  branches: readonly BranchStep[];
-  /**
-   * Enter / leave controls, for traces with branches (null otherwise); a null action is disabled.
-   * `exitSkips`: leaving goes on past the branch (« Tout dérouler ») instead of back to its step.
-   */
-  variations: { onEnter: (() => void) | null; onExit: (() => void) | null; exitSkips: boolean } | null;
+  /** For an assign marked attempt: values that failed in the same cell just before it. */
+  failedBefore: readonly number[];
+  /** Attempt controls, for traces with attempts (null otherwise); a null action is disabled. */
+  variations: Variations | null;
+}
+
+interface Variations {
+  onEnter: (() => void) | null;
+  onExit: (() => void) | null;
+  /** Leaving goes on past the branch (« Tout dérouler ») instead of back to its step. */
+  exitSkips: boolean;
+  onPrevious: (() => void) | null;
+  onNext: (() => void) | null;
 }
 
 export function Controls(props: Props) {
-  const { position, last, onGoTo, line, spans, step, change, atLineStart, branches, variations } = props;
-  const inside = branches.at(-1);
-  const lineText = `Étape ${String(line?.position ?? position)} / ${String(line?.last ?? last)}${
-    inside ? ` dans l'essai ${cellName(inside.tried)} = ${String(inside.tried.value)}` : ''
-  }${branches.length > 1 ? ` (profondeur ${String(branches.length)})` : ''}`;
+  const { position, last, onGoTo, line, spans, step, change, atLineStart, failedBefore, variations } = props;
+  const lineText = `Étape ${String(line?.position ?? position)} / ${String(line?.last ?? last)}`;
   const exitTitle = variations?.exitSkips ? "Passer la fin de l'essai (↑)" : "Sortir de l'essai (↑)";
   const atStart = position === 0;
   const atEnd = position === last;
@@ -55,6 +59,12 @@ export function Controls(props: Props) {
 
       {variations && (
         <div className="buttons">
+          <button onClick={variations.onPrevious ?? undefined} disabled={!variations.onPrevious} title="Essai précédent (Page↑)">
+            ⇤ Essai précédent
+          </button>
+          <button onClick={variations.onNext ?? undefined} disabled={!variations.onNext} title="Essai suivant (Page↓)">
+            Essai suivant ⇥
+          </button>
           <button onClick={variations.onEnter ?? undefined} disabled={!variations.onEnter} title="Entrer dans l'essai (↓)">
             ↳ Entrer dans l'essai
           </button>
@@ -92,26 +102,26 @@ export function Controls(props: Props) {
       </p>
       {line && <p className="line-info">{lineText}</p>}
       <p className="step-info">
-        {describeStep(step, change, atLineStart)}
+        {describeStep(step, change, atLineStart, failedBefore)}
       </p>
     </div>
   );
 }
 
-/** Short cell name, counted from 1: L1C3 is row 1, column 3. */
-function cellName({ row, col }: { row: number; col: number }): string {
-  return `L${String(row + 1)}C${String(col + 1)}`;
-}
-
 /** `atStart`: position 0 of the line, where a branch's step is the branch itself (its tried digit just placed). */
-function describeStep(step: Step | null, change: CandidateChange | null, atStart: boolean): string {
+function describeStep(
+  step: Step | null,
+  change: CandidateChange | null,
+  atStart: boolean,
+  failedBefore: readonly number[],
+): string {
   if (!step) return 'Grille initiale';
   const { row, col } = stepCell(step);
   const where = `Ligne ${String(row + 1)}, colonne ${String(col + 1)}`;
   if (atStart && step.type === 'branch') return `${where} ← ${String(step.tried.value)} (valeur essayée)`;
   switch (step.type) {
     case 'assign':
-      return `${where} ← ${String(step.value)}${step.attempt ? ' (essai)' : ''}`;
+      return `${where} ← ${String(step.value)}${step.attempt ? attemptNote(failedBefore) : ''}`;
     case 'branch':
       return `Essai raté : ${where} = ${String(step.tried.value)} (${OUTCOME_TEXT[step.outcome]})`;
     case 'unassign':
@@ -125,11 +135,10 @@ function describeStep(step: Step | null, change: CandidateChange | null, atStart
   }
 }
 
-const OUTCOME_TEXT: Record<BranchOutcome, string> = {
-  invalid: 'une case sans candidat',
-  exhausted: 'toutes les valeurs essayées ensuite ont échoué',
-  stopped: 'résolution interrompue',
-};
+function attemptNote(failed: readonly number[]): string {
+  if (failed.length === 0) return ' (essai réussi)';
+  return ` (essai réussi, après l'échec de ${failed.join(', ')})`;
+}
 
 function list(digits: readonly number[] | undefined): string {
   return digits && digits.length > 0 ? digits.join(', ') : 'aucun';

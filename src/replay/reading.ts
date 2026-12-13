@@ -9,6 +9,7 @@
  *   … [83] [84] [84, 0] [84, 1] … [84, 51] [85] …
  */
 import type { Step, Trace } from '../model/trace';
+import { isAttempt } from './attempts';
 import type { Path } from './engine';
 
 /** A stretch of the reading order spent inside one branch, from its [..., 0] to its last position. */
@@ -26,6 +27,8 @@ export interface ReadingOrder {
   indexOf(path: Path): number;
   /** One span per branch, in order of their start. */
   readonly spans: readonly BranchSpan[];
+  /** Indices of the positions whose step is an attempt (a branch step, or an assign marked `attempt`). */
+  readonly stops: readonly number[];
 }
 
 /** Text key of a path, e.g. "84.12". */
@@ -34,12 +37,14 @@ export const pathKey = (path: Path): string => path.join('.');
 export function readingOrder(trace: Trace): ReadingOrder {
   const paths: Path[] = [];
   const spans: BranchSpan[] = [];
+  const stops: number[] = [];
 
   const walk = (line: readonly Step[], prefix: readonly number[]) => {
     for (let p = 0; p <= line.length; p++) {
       const here = [...prefix, p];
       paths.push(here);
       const step = line[p - 1];
+      if (isAttempt(step)) stops.push(paths.length - 1);
       if (step?.type === 'branch') {
         const start = paths.length;
         walk(step.steps, here);
@@ -54,6 +59,7 @@ export function readingOrder(trace: Trace): ReadingOrder {
   return {
     paths,
     spans,
+    stops,
     indexOf: (path) => index.get(pathKey(path)) ?? 0,
   };
 }

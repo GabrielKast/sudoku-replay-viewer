@@ -21,7 +21,9 @@ import {
   stepAtPath,
   type Path,
 } from '../replay/engine';
+import { countBranches, failedBefore, guessesAt, isAttempt, lineStops, nextStop, previousStop } from '../replay/attempts';
 import { afterBranch, readingOrder } from '../replay/reading';
+import { AttemptBanner } from './AttemptBanner';
 import { Controls } from './Controls';
 import { fetchText } from './fetchText';
 import { SudokuGrid } from './SudokuGrid';
@@ -120,8 +122,11 @@ export function App() {
 
   // The current line: the main line, or the branch the replay is in.
   const position = path.at(-1) ?? 0;
-  const line = trace ? lineAt(trace, path) : [];
+  const line = useMemo(() => (trace ? lineAt(trace, path) : []), [trace, path]);
   const hasBranches = useMemo(() => trace?.steps.some((s) => s.type === 'branch') ?? false, [trace]);
+  // Attempts: failed tries (branches) or main-line guesses that worked (assigns marked attempt).
+  const hasAttempts = useMemo(() => trace?.steps.some(isAttempt) ?? false, [trace]);
+  const failedCount = useMemo(() => (trace ? countBranches(trace.steps) : 0), [trace]);
   const order = useMemo(() => (trace && hasBranches ? readingOrder(trace) : null), [trace, hasBranches]);
   const flat = unfold ? order : null;
 
@@ -144,7 +149,12 @@ export function App() {
   const after = flat ? afterBranch(flat, path) : null;
   const exit = flat ? (after === null ? null : flat.paths[after]!) : trace ? exitPath(trace, path) : null;
 
-  // Keyboard navigation: ← → step, Home/End jump, ↓ enters a branch, ↑ leaves it.
+  // Previous / next attempt, in reading order or on the current line.
+  const stops = useMemo(() => (flat ? flat.stops : lineStops(line)), [flat, line]);
+  const nextAttempt = nextStop(stops, nav.position);
+  const previousAttempt = previousStop(stops, nav.position);
+
+  // Keyboard navigation: ← → step, Home/End jump, ↓ enters a branch, ↑ leaves it, Page↓/Page↑ next/previous attempt.
   useEffect(() => {
     if (!trace) return;
     const onKey = (e: KeyboardEvent) => {
@@ -157,6 +167,8 @@ export function App() {
         End: () => moveTo(nav.last),
         ...(entry && { ArrowDown: () => goTo(entry) }),
         ...(exit && { ArrowUp: () => goTo(exit) }),
+        ...(nextAttempt !== null && { PageDown: () => moveTo(nextAttempt) }),
+        ...(previousAttempt !== null && { PageUp: () => moveTo(previousAttempt) }),
       };
       const action = actions[e.key];
       if (action) {
@@ -166,7 +178,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [trace, nav.position, nav.last, entry, exit, goTo, moveTo]);
+  }, [trace, nav.position, nav.last, entry, exit, nextAttempt, previousAttempt, goTo, moveTo]);
 
   const grid = useMemo(() => (trace ? gridAtPath(trace, path) : null), [trace, path]);
   const current = trace ? stepAtPath(trace, path) : null;
@@ -175,7 +187,9 @@ export function App() {
     const before = gridAtPath(trace, [...path.slice(0, -1), position - 1]);
     return candidateChange(before, stepAtPath(trace, path));
   }, [trace, path, position]);
-  const branches = trace ? branchesOn(trace, path) : [];
+  const inside = trace ? (branchesOn(trace, path).at(-1) ?? null) : null;
+  const guesses = useMemo(() => (trace ? guessesAt(trace, path) : []), [trace, path]);
+  const atEnd = trace !== null && path.length === 1 && path[0] === trace.steps.length;
 
   return (
     <main className="app">
@@ -206,7 +220,22 @@ export function App() {
             <Switch checked={showCandidates} onChange={setShowCandidates} label="Afficher les candidats" />
             {hasBranches && <Switch checked={unfold} onChange={setUnfold} label="Tout dérouler" />}
           </div>
-          <SudokuGrid grid={grid} highlight={current} change={change} showCandidates={showCandidates} />
+          <SudokuGrid
+            grid={grid}
+            highlight={current}
+            change={change}
+            showCandidates={showCandidates}
+            guesses={guesses}
+            inFailed={inside !== null}
+          />
+          {hasAttempts && (
+            <AttemptBanner
+              guesses={guesses}
+              inside={inside}
+              result={atEnd ? (trace.result ?? null) : null}
+              failedCount={failedCount}
+            />
+          )}
           <Controls
             position={nav.position}
             last={nav.last}
@@ -216,13 +245,15 @@ export function App() {
             step={current}
             change={change}
             atLineStart={position === 0}
-            branches={branches}
+            failedBefore={position > 0 ? failedBefore(line, position - 1) : []}
             variations={
-              hasBranches
+              hasAttempts
                 ? {
                     onEnter: entry ? () => goTo(entry) : null,
                     onExit: exit ? () => goTo(exit) : null,
                     exitSkips: flat !== null,
+                    onPrevious: previousAttempt === null ? null : () => moveTo(previousAttempt),
+                    onNext: nextAttempt === null ? null : () => moveTo(nextAttempt),
                   }
                 : null
             }

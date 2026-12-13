@@ -1,5 +1,6 @@
 import type { Step } from '../model/trace';
 import { displayCandidates, type CandidateChange } from '../replay/candidates';
+import type { Guess } from '../replay/attempts';
 import { stepCell, type Grid } from '../replay/engine';
 
 interface Props {
@@ -10,12 +11,16 @@ interface Props {
   change: CandidateChange | null;
   /** Show candidates in empty cells. */
   showCandidates: boolean;
+  /** Guesses in force: their cells get a dashed ring (red for a failed try, blue for an attempt that worked). */
+  guesses: readonly Guess[];
+  /** Inside a failed try: the grid gets a pale red frame. */
+  inFailed: boolean;
 }
 
-export function SudokuGrid({ grid, highlight, change, showCandidates }: Props) {
+export function SudokuGrid({ grid, highlight, change, showCandidates, guesses, inFailed }: Props) {
   const target = highlight ? stepCell(highlight) : null;
   return (
-    <div className="grid" role="grid" aria-label="Grille de Sudoku">
+    <div className={inFailed ? 'grid in-failed' : 'grid'} role="grid" aria-label="Grille de Sudoku">
       {grid.map((row, r) => (
         <div className="grid-row" role="row" key={r}>
           {row.map((cell, c) => {
@@ -24,6 +29,8 @@ export function SudokuGrid({ grid, highlight, change, showCandidates }: Props) {
             else if (cell.value !== 0) classes.push('placed');
             const isCurrent = highlight !== null && target?.row === r && target.col === c;
             if (isCurrent) classes.push(CURRENT_CLASS[highlight.type]);
+            const guess = [...guesses].reverse().find((g) => g.row === r && g.col === c);
+            if (guess) classes.push(guess.failed ? 'guess-failed' : 'guess-worked');
             if (c % 3 === 2 && c !== 8) classes.push('box-right');
             if (r % 3 === 2 && r !== 8) classes.push('box-bottom');
             return (
