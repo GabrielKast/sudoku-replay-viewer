@@ -4,9 +4,7 @@ Petite application web qui rejoue, étape par étape, la résolution d'un Sudoku
 
 **En ligne : https://gabrielkast.github.io/sudoku-replay-viewer/**
 
-Ouvrir directement une trace : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-difficile.json (à l'étape 7, une élimination de candidat : `&step=7`)
-
-Avec les essais ratés en variantes (format 1.3) : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/norvig-variantes.json
+Ouvrir directement une trace : https://gabrielkast.github.io/sudoku-replay-viewer/?trace=examples/hard.json (dans l'essai raté L1C3 = 6 : `&step=84.12`)
 
 ## Lancer le serveur
 
@@ -32,9 +30,9 @@ Trois façons de charger une trace :
 - **une adresse** (URL) saisie dans le champ prévu, par exemple un fichier sur GitHub (`https://raw.githubusercontent.com/…/trace.json`) ;
 - **un lien** vers le viewer contenant `?trace=<adresse>` : la trace s'ouvre directement. Après un chargement par adresse, la barre d'adresse du navigateur contient ce lien, prêt à être partagé.
 
-Pour ouvrir une trace à une étape précise, ajoutez `&step=<numéro>` au lien, par exemple `?trace=examples/norvig-difficile.json&step=7`. Dans un essai raté (version 1.3), le numéro est un chemin : `&step=84.12` est l'étape 12 de l'essai qui est l'étape 84 de la ligne principale (`84.0` : la valeur essayée vient d'être posée), `&step=84.20.3` l'étape 3 d'un essai imbriqué. Pendant la navigation, la barre d'adresse suit l'étape affichée : il suffit de copier le lien pour partager le moment exact.
+Pour ouvrir une trace à une étape précise, ajoutez `&step=<numéro>` au lien, par exemple `?trace=examples/hard.json&step=7`. Dans un essai raté (version 1.3), le numéro est un chemin : `&step=84.12` est l'étape 12 de l'essai qui est l'étape 84 de la ligne principale (`84.0` : la valeur essayée vient d'être posée), `&step=84.20.3` l'étape 3 d'un essai imbriqué. Pendant la navigation, la barre d'adresse suit l'étape affichée : il suffit de copier le lien pour partager le moment exact.
 
-Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/norvig-difficile.json`) désigne un fichier servi avec l'application.
+Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/hard.json`) désigne un fichier servi avec l'application.
 
 Le switch « Afficher les candidats » (activé par défaut) montre les candidats de chaque case vide :
 - si la trace n'a pas donné de liste pour la case, les chiffres absents de sa ligne, de sa colonne et de son bloc ;
@@ -108,11 +106,11 @@ Comme une partie d'échecs commentée : `steps` est la ligne principale, le chem
 - Le viewer montre une branche comme une étape de sa ligne (la case essayée est mise en évidence) ; la liste des coups permet de l'ouvrir (voir « Utilisation »).
 
 Exemples dans `public/examples/` :
-- `example.json` : la grille classique, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) (chargée par « Charger l'exemple ») ;
-- `norvig-difficile.json` (version 1.2) : une grille plus difficile, avec les éliminations de candidats, les essais ratés et les retours arrière du solveur, à plat ;
-- `norvig-variantes.json` (version 1.3) : la même résolution, les essais ratés en variantes (19 essais ratés, 6 essais réussis) : 108 étapes sur la ligne principale au lieu de 367, sans étapes d'annulation.
+- `example.json` (version 1.3) : la grille classique, résolue par le solveur CSP compagnon, avec ses vagues (chargée par « Charger l'exemple ») ;
+- `easy.json`, `medium.json`, `hard.json`, `diabolical.json` (version 1.3) : quatre grilles de difficulté croissante, résolues par le même solveur, avec vagues et essais ratés en variantes ;
+- `norvig-variantes.json` (version 1.3) : une grille difficile résolue par le solveur de [Peter Norvig](https://norvig.com/sudoku.html), essais ratés en variantes (19 essais ratés, 6 essais réussis), sans vagues : il montre l'affichage d'une trace sans `wave`.
 
-Ces fichiers sont produits par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application. L'option `--candidates` ajoute les étapes de candidats (version 1.2), l'option `--variations` écrit les essais ratés en variantes (version 1.3) :
+L'exemple `norvig-variantes.json` est produit par `tools/norvig_trace.py` (Python 3, sans dépendance), qui ne fait pas partie de l'application. L'option `--candidates` ajoute les étapes de candidats (version 1.2), l'option `--variations` écrit les essais ratés en variantes (version 1.3) :
 
 ```sh
 python3 tools/norvig_trace.py [--candidates] [--variations] '<grille sur 81 caractères>' sortie.json
@@ -143,7 +141,7 @@ https://gabrielkast.github.io/sudoku-replay-viewer/schema/trace.schema.json
   - **Version 1 (actuelle, par défaut)** : la case affiche toujours 2, 5, 9 tant que la trace n'envoie pas d'élimination pour cette case. L'écran est juste seulement si le solveur émet aussi les éliminations évidentes (357 au lieu de 17 sur la grille classique avec le solveur de Norvig).
   - **Version 2** : le viewer masque lui-même le 5, car il est déjà dans la ligne ; la case affiche 2, 9. La trace ne contient plus que les vraies déductions.
   - Le choix se fait par la constante `MASK_CONFLICTING_CANDIDATES` dans `src/replay/candidates.ts` (`false` = version 1, `true` = version 2).
-  - À savoir : `norvig-difficile.json` a été générée pour la version 2 (`tools/norvig_trace.py --candidates`). Avec la version 1, elle affiche des candidats en conflit avec des chiffres placés.
+  - À savoir : `norvig-variantes.json` a été générée pour la version 2 (`tools/norvig_trace.py --candidates`). Avec la version 1, elle affiche des candidats en conflit avec des chiffres placés.
 
 ## Évolutions possibles
 
