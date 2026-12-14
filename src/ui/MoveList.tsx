@@ -43,24 +43,35 @@ export function MoveList({ trace, path, onGoTo }: Props) {
     else if (e.bottom > b.bottom) list.scrollTop += e.bottom - b.bottom;
   });
 
-  const ctx: Context = { path, onGoTo, toggled, toggle };
+  const ctx: Context = { steps: trace.steps, path, onGoTo, toggled, toggle };
 
   return (
     <div className="moves" ref={box} aria-label="Liste des coups">
-      <Line line={trace.steps} prefix={[]} ctx={ctx} />
+      <Line line={trace.steps} prefix={[]} back={null} ctx={ctx} />
     </div>
   );
 }
 
 interface Context {
+  /** The main line, to name variations. */
+  steps: readonly Step[];
   path: Path;
   onGoTo: (path: Path) => void;
   toggled: ReadonlyMap<string, boolean>;
   toggle: (key: string, open: boolean) => void;
 }
 
-/** One line: the main line (prefix []) or the inside of a branch (prefix = path of its branch step). */
-function Line({ line, prefix, ctx }: { line: readonly Step[]; prefix: readonly number[]; ctx: Context }) {
+interface LineProps {
+  line: readonly Step[];
+  /** [] for the main line; inside a branch, the path of its branch step. */
+  prefix: readonly number[];
+  /** Inside a branch: the label of the link back to the line holding it. */
+  back: string | null;
+  ctx: Context;
+}
+
+/** One line: the main line, or the inside of a branch. */
+function Line({ line, prefix, back, ctx }: LineProps) {
   const { path } = ctx;
   const onThisLine = path.length === prefix.length + 1 && prefix.every((n, i) => path[i] === n);
   const shown = onThisLine ? path.at(-1)! : null;
@@ -70,6 +81,13 @@ function Line({ line, prefix, ctx }: { line: readonly Step[]; prefix: readonly n
 
   return (
     <ul className={prefix.length > 0 ? 'move-line variation' : 'move-line'}>
+      {back && (
+        <li>
+          <button className="move back" onClick={() => ctx.onGoTo(prefix)}>
+            ↩ {back}
+          </button>
+        </li>
+      )}
       <li>
         <button
           className={shown === 0 ? 'move active' : 'move'}
@@ -78,14 +96,25 @@ function Line({ line, prefix, ctx }: { line: readonly Step[]; prefix: readonly n
           {prefix.length === 0 ? 'Grille initiale' : 'Valeur essayée posée'}
         </button>
       </li>
-      {moveRows(line).map((row) => (
-        <Row key={row.first} row={row} line={line} prefix={prefix} shown={shown} holding={holding} ctx={ctx} />
+      {moveRows(line).map((row, i) => (
+        <Row
+          key={row.first}
+          number={i + 1}
+          row={row}
+          line={line}
+          prefix={prefix}
+          shown={shown}
+          holding={holding}
+          ctx={ctx}
+        />
       ))}
     </ul>
   );
 }
 
 interface RowProps {
+  /** The row's number in its line, from 1 (it restarts in each variation). */
+  number: number;
   row: MoveRow;
   line: readonly Step[];
   prefix: readonly number[];
@@ -94,7 +123,8 @@ interface RowProps {
   ctx: Context;
 }
 
-function Row({ row, line, prefix, shown, holding, ctx }: RowProps) {
+function Row({ number, row, line, prefix, shown, holding, ctx }: RowProps) {
+  const num = <span className="num">{number}.</span>;
   const key = `${prefix.join('.')}/${String(row.first)}`;
   const isActive = shown !== null && row.first <= shown && shown <= row.last;
   const go = (p: number) => () => ctx.onGoTo([...prefix, p]);
@@ -102,6 +132,8 @@ function Row({ row, line, prefix, shown, holding, ctx }: RowProps) {
 
   if (row.kind === 'branch') {
     const b = step as BranchStep;
+    // The variation holding this one, named for the link back to it.
+    const parentName = parentLabel(ctx, prefix);
     const open = ctx.toggled.get(key) ?? holding === row.first;
     return (
       <li className={holding === row.first ? 'holding' : undefined}>
@@ -110,10 +142,18 @@ function Row({ row, line, prefix, shown, holding, ctx }: RowProps) {
             {open ? '⊖' : '⊕'}
           </button>
           <button className={isActive ? 'move failed active' : 'move failed'} onClick={go(row.first)}>
+            {num}
             {cellName(b.tried)} = {b.tried.value} <span className="note">✗ {OUTCOME_TEXT[b.outcome]} ({b.steps.length} étapes)</span>
           </button>
         </span>
-        {open && <Line line={b.steps} prefix={[...prefix, row.first]} ctx={ctx} />}
+        {open && (
+          <Line
+            line={b.steps}
+            prefix={[...prefix, row.first]}
+            back={prefix.length === 0 ? 'Retour à la ligne principale' : `Retour à la variante ${parentName}`}
+            ctx={ctx}
+          />
+        )}
       </li>
     );
   }
@@ -123,6 +163,7 @@ function Row({ row, line, prefix, shown, holding, ctx }: RowProps) {
     return (
       <li>
         <button className={isActive ? 'move active' : 'move'} onClick={go(row.first)}>
+          {num}
           {row.kind === 'attempt' && '★ '}
           {shortStep(step)}
           {row.kind === 'attempt' && (
@@ -160,6 +201,7 @@ function Row({ row, line, prefix, shown, holding, ctx }: RowProps) {
           className={isActive ? 'move active' : 'move'}
           onClick={go(row.last)}
         >
+          {num}
           {row.kind === 'wave' && <strong>Vague {row.wave} · </strong>}
           {parts.join(' · ')}
           {progress && <span className="note">{progress}</span>}
@@ -172,7 +214,10 @@ function Row({ row, line, prefix, shown, holding, ctx }: RowProps) {
             return (
               <li key={p}>
                 <button className={shown === p ? 'move active' : 'move'} onClick={go(p)}>
-                  <span className="note">{p}.</span> {shortStep(st)}
+                  <span className="num">
+                    {number}.{i + 1}
+                  </span>
+                  {shortStep(st)}
                 </button>
               </li>
             );
@@ -185,4 +230,17 @@ function Row({ row, line, prefix, shown, holding, ctx }: RowProps) {
 
 function plural(n: number, word: string): string {
   return `${String(n)} ${word}${n > 1 ? 's' : ''}`;
+}
+
+/** "L8C2 = 6": the tried value of the branch whose inside is the line at `prefix`. */
+function parentLabel(ctx: Context, prefix: readonly number[]): string {
+  let line = ctx.steps;
+  let branch: BranchStep | null = null;
+  for (const p of prefix) {
+    const s = line[p - 1];
+    if (s?.type !== 'branch') break;
+    branch = s;
+    line = s.steps;
+  }
+  return branch ? shortStep(branch) : '';
 }

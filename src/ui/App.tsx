@@ -22,7 +22,6 @@ import {
   type Path,
 } from '../replay/engine';
 import { countBranches, failedBefore, guessesAt, isAttempt, lineStops, nextStop, previousStop } from '../replay/attempts';
-import { afterBranch, readingOrder } from '../replay/reading';
 import { AttemptBanner } from './AttemptBanner';
 import { rowCellsAt } from '../replay/moves';
 import { MoveList } from './MoveList';
@@ -38,8 +37,6 @@ export function App() {
   // Where the replay stands: one number per line, from the main line down (see Path).
   const [path, setPath] = useState<Path>([0]);
   const [showCandidates, setShowCandidates] = useState(true);
-  // « Tout dérouler »: Next plays every failed attempt in turn (reading order) instead of staying on one line.
-  const [unfold, setUnfold] = useState(true);
 
   // Address from the page link (?trace=…), read once when the page opens.
   const [initialAddress] = useState(() => traceParam(window.location.search));
@@ -125,36 +122,19 @@ export function App() {
   // The current line: the main line, or the branch the replay is in.
   const position = path.at(-1) ?? 0;
   const line = useMemo(() => (trace ? lineAt(trace, path) : []), [trace, path]);
-  const hasBranches = useMemo(() => trace?.steps.some((s) => s.type === 'branch') ?? false, [trace]);
   // Attempts: failed tries (branches) or main-line guesses that worked (assigns marked attempt).
   const hasAttempts = useMemo(() => trace?.steps.some(isAttempt) ?? false, [trace]);
   const failedCount = useMemo(() => (trace ? countBranches(trace.steps) : 0), [trace]);
-  const order = useMemo(() => (trace && hasBranches ? readingOrder(trace) : null), [trace, hasBranches]);
-  const flat = unfold ? order : null;
 
-  // What the buttons, slider and ← → move along: every position in reading order
-  // (« Tout dérouler »), or the current line only (« Ligne principale », or a trace without branches).
-  const nav = flat
-    ? { position: flat.indexOf(path), last: flat.paths.length - 1 }
-    : { position, last: line.length };
-  const moveTo = useCallback(
-    (n: number) => {
-      if (!flat) return goTo([...path.slice(0, -1), n]);
-      const target = flat.paths[Math.min(Math.max(n, 0), flat.paths.length - 1)];
-      if (target) goTo(target);
-    },
-    [flat, goTo, path],
-  );
-
+  // Buttons, slider and ← → move along the current line, like the moves of a chess game or of one of its variations.
+  const moveTo = useCallback((n: number) => goTo([...path.slice(0, -1), n]), [goTo, path]);
   const entry = trace ? enterPath(trace, path) : null;
-  // Leaving a branch: back to its step on its line, or (« Tout dérouler ») on to what follows it.
-  const after = flat ? afterBranch(flat, path) : null;
-  const exit = flat ? (after === null ? null : flat.paths[after]!) : trace ? exitPath(trace, path) : null;
+  const exit = trace ? exitPath(trace, path) : null;
 
-  // Previous / next attempt, in reading order or on the current line.
-  const stops = useMemo(() => (flat ? flat.stops : lineStops(line)), [flat, line]);
-  const nextAttempt = nextStop(stops, nav.position);
-  const previousAttempt = previousStop(stops, nav.position);
+  // Previous / next attempt on the current line (keyboard only).
+  const stops = useMemo(() => lineStops(line), [line]);
+  const nextAttempt = nextStop(stops, position);
+  const previousAttempt = previousStop(stops, position);
 
   // Keyboard navigation: ← → step, Home/End jump, ↓ enters a branch, ↑ leaves it, Page↓/Page↑ next/previous attempt.
   useEffect(() => {
@@ -163,10 +143,10 @@ export function App() {
       // Leave keys alone while typing an address; buttons, slider and switch keep the shortcuts.
       if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
       const actions: Record<string, () => void> = {
-        ArrowLeft: () => moveTo(nav.position - 1),
-        ArrowRight: () => moveTo(nav.position + 1),
+        ArrowLeft: () => moveTo(position - 1),
+        ArrowRight: () => moveTo(position + 1),
         Home: () => moveTo(0),
-        End: () => moveTo(nav.last),
+        End: () => moveTo(line.length),
         ...(entry && { ArrowDown: () => goTo(entry) }),
         ...(exit && { ArrowUp: () => goTo(exit) }),
         ...(nextAttempt !== null && { PageDown: () => moveTo(nextAttempt) }),
@@ -180,7 +160,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [trace, nav.position, nav.last, entry, exit, nextAttempt, previousAttempt, goTo, moveTo]);
+  }, [trace, position, line.length, entry, exit, nextAttempt, previousAttempt, goTo, moveTo]);
 
   const grid = useMemo(() => (trace ? gridAtPath(trace, path) : null), [trace, path]);
   const current = trace ? stepAtPath(trace, path) : null;
@@ -219,10 +199,7 @@ export function App() {
       {trace && grid ? (
         <section className="viewer">
           <div className="board">
-            <div className="switches">
-              <Switch checked={showCandidates} onChange={setShowCandidates} label="Afficher les candidats" />
-              {hasBranches && <Switch checked={unfold} onChange={setUnfold} label="Tout dérouler" />}
-            </div>
+            <Switch checked={showCandidates} onChange={setShowCandidates} label="Afficher les candidats" />
             <SudokuGrid
               grid={grid}
               highlight={current}
@@ -241,26 +218,13 @@ export function App() {
               />
             )}
             <Controls
-              position={nav.position}
-              last={nav.last}
+              position={position}
+              last={line.length}
               onGoTo={moveTo}
-              line={flat ? { position, last: line.length } : null}
-              spans={flat?.spans ?? null}
               step={current}
               change={change}
               atLineStart={position === 0}
               failedBefore={position > 0 ? failedBefore(line, position - 1) : []}
-              variations={
-                hasAttempts
-                  ? {
-                      onEnter: entry ? () => goTo(entry) : null,
-                      onExit: exit ? () => goTo(exit) : null,
-                      exitSkips: flat !== null,
-                      onPrevious: previousAttempt === null ? null : () => moveTo(previousAttempt),
-                      onNext: nextAttempt === null ? null : () => moveTo(nextAttempt),
-                    }
-                  : null
-              }
             />
           </div>
           <MoveList trace={trace} path={path} onGoTo={goTo} />

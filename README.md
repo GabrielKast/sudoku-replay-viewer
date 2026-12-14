@@ -40,20 +40,16 @@ Le switch « Afficher les candidats » (activé par défaut) montre les candidat
 - si la trace n'a pas donné de liste pour la case, les chiffres absents de sa ligne, de sa colonne et de son bloc ;
 - si elle en a donné une, cette liste telle quelle (version 1 de l'affichage, par défaut). Voir la question ouverte plus bas sur la version 2.
 
-Liste des coups (à droite de la grille, ou dessous sur un petit écran) : toute la résolution, comme une partie d'échecs.
+Liste des coups (à droite de la grille, ou dessous sur un petit écran) : toute la résolution, comme une partie d'échecs. Les lignes sont numérotées (1., 2., …), en repartant de 1 dans chaque variante ; les étapes d'une vague dépliée sont sous-numérotées (5.1, 5.2, …).
 - Si la trace donne les vagues du solveur (`wave`), une ligne par vague : « Vague 10 · L3C4 ← 5, L6C1 ← 2, L9C7 ← 8 · 6 éliminations ». Une vague est un seul moment du solveur : cliquer dessus montre la grille avec toute la vague appliquée, et ses cases sont surlignées. ▸ déplie la vague pour voir et choisir chaque étape.
 - Sans vagues, chaque placement a sa ligne, et les éliminations qui se suivent sont regroupées à part (« ▸ 3 éliminations »), sans les ranger sous un placement : la trace ne dit pas que l'un a causé l'autre.
 - Un essai réussi a sa propre ligne : « ★ L1C3 ← 9 essai, après l'échec de 6 ».
-- Un essai raté est une ligne rouge, « L1C3 = 6 ✗ une case sans candidat (51 étapes) » : ⊕ déplie ses coups en retrait (et ses propres essais ratés, de la même façon), un clic sur la ligne montre la grille juste avant l'essai.
-- Le coup affiché est surligné et la liste défile pour le garder visible ; l'essai raté qui le contient est déplié.
+- Un essai raté (une variante) est une ligne rouge, « L1C3 = 6 ✗ une case sans candidat (51 étapes) » : ⊕ déplie ses coups en retrait (et ses propres variantes, de la même façon), un clic sur la ligne montre la grille juste avant l'essai. En haut d'une variante dépliée, « ↩ Retour à la ligne principale » (ou « à la variante L8C2 = 6 » pour une sous-variante) ramène sur l'essai.
+- Le coup affiché est surligné et la liste défile pour le garder visible ; la variante qui le contient est dépliée.
 
-Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End). Ils se déplacent sur la ligne en cours : la ligne principale, ou l'essai raté dans lequel on est entré.
+Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End). Comme aux échecs, ils avancent dans la ligne où l'on est : la ligne principale, ou la variante ouverte depuis la liste. Raccourcis clavier en plus : ↓ entre dans la variante affichée, ↑ en sort, Page↓ / Page↑ sautent à l'essai suivant ou précédent de la ligne.
 
-Essais ratés (traces 1.3) : le switch « Tout dérouler » (activé par défaut, affiché seulement si la trace contient des essais ratés) choisit comment on avance.
-- **Tout dérouler** : Suivant entre dans chaque essai raté, le joue jusqu'au bout, puis reprend la ligne après lui ; Précédent fait le chemin inverse. Le curseur couvre toutes les positions (« Position 96 / 320 », avec l'étape de la ligne en cours en dessous) et des bandes rouges sous le curseur montrent où sont les essais ratés, plus foncées pour les essais imbriqués. « Passer la fin de l'essai » (↑) saute à ce qui suit l'essai en cours.
-- **Ligne principale** (switch désactivé) : les boutons, le curseur et les flèches restent sur la ligne en cours. Sur une étape d'essai raté, « Entrer dans l'essai » (↓) l'ouvre, la valeur essayée posée ; « Sortir de l'essai » (↑) revient à l'étape de l'essai sur sa ligne.
-- Un essai peut en contenir d'autres. Dans les deux modes, ↓ entre dans l'essai affiché, et « Essai précédent / suivant » (Page↑ / Page↓) saute à l'essai précédent ou suivant (essai raté, ou essai réussi de la ligne principale).
-- Sous la grille, un bandeau indique où l'on est : « Ligne principale » ou « Essai raté : L4C6 = 3 — une case sans candidat · profondeur 2 », suivi des hypothèses en cours (« Ligne principale › L1C3 = 9 › L4C6 = 3 », en rouge les essais ratés, en bleu les essais réussis). Ces cases sont entourées en pointillé dans la grille, et la grille a un cadre rouge pâle pendant un essai raté. Un essai réussi est décrit « L1C3 ← 9 (essai réussi, après l'échec de 6) ». À la fin de la ligne principale, le bandeau donne le `result` de la trace (« Fin : résolu (2 essais ratés) »).
+Sous la grille, pour une trace avec des essais, un bandeau indique où l'on est : « Ligne principale » ou « Essai raté : L4C6 = 3 — une case sans candidat · profondeur 2 », suivi des hypothèses en cours (« Ligne principale › L1C3 = 9 › L4C6 = 3 », en rouge les essais ratés, en bleu les essais réussis). Ces cases sont entourées en pointillé dans la grille, et la grille a un cadre rouge pâle pendant un essai raté. À la fin de la ligne principale, le bandeau donne le `result` de la trace (« Fin : résolu (2 essais ratés) »).
 
 ## Format JSON (v1.3)
 
@@ -109,7 +105,7 @@ Comme une partie d'échecs commentée : `steps` est la ligne principale, le chem
 - `wave` (facultatif, entier ≥ 1, sur toute étape sauf `branch`) : la vague à laquelle l'étape appartient. Les numéros de vague sont comptés le long de leur ligne ; ils repartent à 1 dans chaque branche. Des étapes consécutives d'une ligne avec le même numéro forment une vague. Affichage seulement.
 - `result` (facultatif, en tête de fichier) : comment la résolution s'est terminée : `solved`, `noSolution` (tous les essais ont échoué : la ligne principale s'arrête au calme ou sur une case sans candidat, et les essais sont des `branch` de premier niveau) ou `stopped` (limite atteinte ou interruption). Affichage seulement.
 - `unassign` et `restoreCandidate` restent valides en 1.3, y compris dans les branches.
-- Le viewer montre une branche comme une étape de sa ligne (la case essayée est mise en évidence) ; on peut y entrer et en sortir (voir « Utilisation »).
+- Le viewer montre une branche comme une étape de sa ligne (la case essayée est mise en évidence) ; la liste des coups permet de l'ouvrir (voir « Utilisation »).
 
 Exemples dans `public/examples/` :
 - `example.json` : la grille classique, dans l'ordre de déduction du solveur de [Peter Norvig](https://norvig.com/sudoku.html) (chargée par « Charger l'exemple ») ;
