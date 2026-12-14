@@ -24,6 +24,8 @@ import {
 import { countBranches, failedBefore, guessesAt, isAttempt, lineStops, nextStop, previousStop } from '../replay/attempts';
 import { afterBranch, readingOrder } from '../replay/reading';
 import { AttemptBanner } from './AttemptBanner';
+import { rowCellsAt } from '../replay/moves';
+import { MoveList } from './MoveList';
 import { Controls } from './Controls';
 import { fetchText } from './fetchText';
 import { SudokuGrid } from './SudokuGrid';
@@ -216,48 +218,52 @@ export function App() {
 
       {trace && grid ? (
         <section className="viewer">
-          <div className="switches">
-            <Switch checked={showCandidates} onChange={setShowCandidates} label="Afficher les candidats" />
-            {hasBranches && <Switch checked={unfold} onChange={setUnfold} label="Tout dérouler" />}
-          </div>
-          <SudokuGrid
-            grid={grid}
-            highlight={current}
-            change={change}
-            showCandidates={showCandidates}
-            guesses={guesses}
-            inFailed={inside !== null}
-          />
-          {hasAttempts && (
-            <AttemptBanner
+          <div className="board">
+            <div className="switches">
+              <Switch checked={showCandidates} onChange={setShowCandidates} label="Afficher les candidats" />
+              {hasBranches && <Switch checked={unfold} onChange={setUnfold} label="Tout dérouler" />}
+            </div>
+            <SudokuGrid
+              grid={grid}
+              highlight={current}
+              change={change}
+              showCandidates={showCandidates}
               guesses={guesses}
-              inside={inside}
-              result={atEnd ? (trace.result ?? null) : null}
-              failedCount={failedCount}
+              inFailed={inside !== null}
+              moveCells={rowCellsAt(line, position)}
             />
-          )}
-          <Controls
-            position={nav.position}
-            last={nav.last}
-            onGoTo={moveTo}
-            line={flat ? { position, last: line.length } : null}
-            spans={flat?.spans ?? null}
-            step={current}
-            change={change}
-            atLineStart={position === 0}
-            failedBefore={position > 0 ? failedBefore(line, position - 1) : []}
-            variations={
-              hasAttempts
-                ? {
-                    onEnter: entry ? () => goTo(entry) : null,
-                    onExit: exit ? () => goTo(exit) : null,
-                    exitSkips: flat !== null,
-                    onPrevious: previousAttempt === null ? null : () => moveTo(previousAttempt),
-                    onNext: nextAttempt === null ? null : () => moveTo(nextAttempt),
-                  }
-                : null
-            }
-          />
+            {hasAttempts && (
+              <AttemptBanner
+                guesses={guesses}
+                inside={inside}
+                result={atEnd ? (trace.result ?? null) : null}
+                failedCount={failedCount}
+              />
+            )}
+            <Controls
+              position={nav.position}
+              last={nav.last}
+              onGoTo={moveTo}
+              line={flat ? { position, last: line.length } : null}
+              spans={flat?.spans ?? null}
+              step={current}
+              change={change}
+              atLineStart={position === 0}
+              failedBefore={position > 0 ? failedBefore(line, position - 1) : []}
+              variations={
+                hasAttempts
+                  ? {
+                      onEnter: entry ? () => goTo(entry) : null,
+                      onExit: exit ? () => goTo(exit) : null,
+                      exitSkips: flat !== null,
+                      onPrevious: previousAttempt === null ? null : () => moveTo(previousAttempt),
+                      onNext: nextAttempt === null ? null : () => moveTo(nextAttempt),
+                    }
+                  : null
+              }
+            />
+          </div>
+          <MoveList trace={trace} path={path} onGoTo={goTo} />
         </section>
       ) : (
         <p className="empty">Chargez un fichier de trace JSON pour commencer.</p>

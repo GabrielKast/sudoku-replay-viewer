@@ -40,6 +40,13 @@ Le switch « Afficher les candidats » (activé par défaut) montre les candidat
 - si la trace n'a pas donné de liste pour la case, les chiffres absents de sa ligne, de sa colonne et de son bloc ;
 - si elle en a donné une, cette liste telle quelle (version 1 de l'affichage, par défaut). Voir la question ouverte plus bas sur la version 2.
 
+Liste des coups (à droite de la grille, ou dessous sur un petit écran) : toute la résolution, comme une partie d'échecs.
+- Si la trace donne les vagues du solveur (`wave`), une ligne par vague : « Vague 10 · L3C4 ← 5, L6C1 ← 2, L9C7 ← 8 · 6 éliminations ». Une vague est un seul moment du solveur : cliquer dessus montre la grille avec toute la vague appliquée, et ses cases sont surlignées. ▸ déplie la vague pour voir et choisir chaque étape.
+- Sans vagues, chaque placement a sa ligne, et les éliminations qui se suivent sont regroupées à part (« ▸ 3 éliminations »), sans les ranger sous un placement : la trace ne dit pas que l'un a causé l'autre.
+- Un essai réussi a sa propre ligne : « ★ L1C3 ← 9 essai, après l'échec de 6 ».
+- Un essai raté est une ligne rouge, « L1C3 = 6 ✗ une case sans candidat (51 étapes) » : ⊕ déplie ses coups en retrait (et ses propres essais ratés, de la même façon), un clic sur la ligne montre la grille juste avant l'essai.
+- Le coup affiché est surligné et la liste défile pour le garder visible ; l'essai raté qui le contient est déplié.
+
 Navigation : boutons Début / Précédent / Suivant / Fin, curseur, ou clavier (← → Home End). Ils se déplacent sur la ligne en cours : la ligne principale, ou l'essai raté dans lequel on est entré.
 
 Essais ratés (traces 1.3) : le switch « Tout dérouler » (activé par défaut, affiché seulement si la trace contient des essais ratés) choisit comment on avance.
@@ -148,17 +155,8 @@ Proposées pendant le travail sur le format 1.3, pas encore faites.
 
 - [ ] **« Vague suivante »** : avancer d'une vague entière d'un coup, grâce au champ `wave`.
   Exemple : sur la ligne principale, les étapes 1 à 12 portent `"wave": 1` et les étapes 13 à 30 `"wave": 2`. Depuis l'étape 3, « Vague suivante » saute à l'étape 13 et le bandeau affiche « Vague 2 ». Une variante possible : jouer toute la vague en une position, en montrant ensemble toutes les cases qui changent.
-  - Le viewer accepte et garde déjà `wave`, mais ne s'en sert pas encore.
-  - Il faut d'abord un fichier qui contient des vagues : le solveur CSP les écrira. `tools/norvig_trace.py` n'en écrit pas, car la propagation de Norvig est récursive.
-- [ ] **Liste (ou petit arbre) des essais, cliquable** : tous les essais de la trace, dans l'ordre, chaque essai en retrait sous l'essai dont il dépend (✗ raté, ✓ réussi).
-  Exemple :
-  ```
-  L1C3 = 6   ✗ une case sans candidat
-  L1C3 = 9   ✓
-    L4C6 = 3 ✗ une case sans candidat
-    L4C6 = 4 ✓
-  ```
-  Un clic ouvre la position de l'essai (par exemple `84`, l'étape de la branche). L'ordre de lecture du moteur (`readingOrder`, avec ses `stops`) fournit déjà la liste et les positions.
+  - La liste des coups regroupe déjà les étapes par vague, et un clic sur une vague la joue d'un coup. Il reste à le faire avec un bouton (et une touche) sous la grille.
+  - Le solveur CSP écrit les vagues. `tools/norvig_trace.py` n'en écrit pas, car la propagation de Norvig est récursive.
 
 ## Tests et vérifications
 

@@ -15,9 +15,11 @@ interface Props {
   guesses: readonly Guess[];
   /** Inside a failed try: the grid gets a pale red frame. */
   inFailed: boolean;
+  /** Cells changed by the whole move just played (a wave), lightly highlighted. */
+  moveCells: readonly { row: number; col: number }[];
 }
 
-export function SudokuGrid({ grid, highlight, change, showCandidates, guesses, inFailed }: Props) {
+export function SudokuGrid({ grid, highlight, change, showCandidates, guesses, inFailed, moveCells }: Props) {
   const target = highlight ? stepCell(highlight) : null;
   return (
     <div className={inFailed ? 'grid in-failed' : 'grid'} role="grid" aria-label="Grille de Sudoku">
@@ -29,6 +31,7 @@ export function SudokuGrid({ grid, highlight, change, showCandidates, guesses, i
             else if (cell.value !== 0) classes.push('placed');
             const isCurrent = highlight !== null && target?.row === r && target.col === c;
             if (isCurrent) classes.push(CURRENT_CLASS[highlight.type]);
+            else if (moveCells.some((m) => m.row === r && m.col === c)) classes.push('in-move');
             const guess = [...guesses].reverse().find((g) => g.row === r && g.col === c);
             if (guess) classes.push(guess.failed ? 'guess-failed' : 'guess-worked');
             if (c % 3 === 2 && c !== 8) classes.push('box-right');

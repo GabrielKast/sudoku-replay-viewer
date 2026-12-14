@@ -55,7 +55,7 @@ body {
 }
 
 .app {
-  max-width: 720px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 24px 16px;
 }
@@ -409,4 +409,120 @@ button:disabled {
 .banner .result {
   margin-top: 4px;
   font-weight: 600;
+}
+
+/* Grid and controls on the left, move list on the right (under the grid on narrow screens). */
+.board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+}
+
+@media (min-width: 1000px) {
+  .viewer {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .board {
+    width: auto;
+  }
+
+  .viewer .moves {
+    position: sticky;
+    top: 16px;
+    width: 340px;
+    max-height: calc(100vh - 32px);
+  }
+}
+
+/* Move list: like a chess game, one row per wave, failed tries unfold into their own moves. */
+.moves {
+  width: 100%;
+  max-width: calc(var(--cell) * 9 + 6px);
+  max-height: 60vh;
+  overflow-y: auto;
+  border: 1px solid var(--line-thin);
+  border-radius: 6px;
+  background: var(--grid-bg);
+  font-size: 0.9rem;
+}
+
+.move-line,
+.move-detail {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+}
+
+.move-line.variation,
+.move-detail {
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line-thin);
+}
+
+.move-line.variation {
+  border-left-color: var(--removed);
+}
+
+.move-row {
+  display: flex;
+  align-items: baseline;
+}
+
+.moves button {
+  border: none;
+  background: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.moves .fold {
+  flex: none;
+  width: 22px;
+  padding: 2px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.moves .move {
+  flex: 1;
+  width: 100%;
+}
+
+.move-line > li > .move {
+  padding-left: 28px;
+}
+
+.moves .move:hover {
+  background: var(--bg);
+}
+
+.moves .move.active {
+  background: var(--current-bg);
+}
+
+.moves .move.failed {
+  color: var(--removed);
+}
+
+.moves .holding > .move-row .move {
+  font-weight: 600;
+}
+
+.moves .note {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+/* The other cells of the wave just played as one move. */
+.cell.in-move {
+  background: color-mix(in srgb, var(--current-bg) 45%, transparent);
 }
