@@ -35,7 +35,7 @@ Pour ouvrir une trace à une étape précise, ajoutez `&step=<numéro>` au lien,
 Le site qui héberge le fichier doit autoriser sa lecture depuis une autre page (en-tête CORS `Access-Control-Allow-Origin`). C'est le cas de `raw.githubusercontent.com` et des Gists GitHub. Une adresse relative (`?trace=examples/hard.json`) désigne un fichier servi avec l'application.
 
 Le switch « Afficher les candidats » (activé par défaut) montre les candidats de chaque case vide :
-- si la trace n'a pas donné de liste pour la case, les chiffres absents de sa ligne, de sa colonne et de son bloc ;
+- si la trace n'a pas encore donné de liste pour la case, aucun : la grille de départ ne montre que les chiffres donnés ;
 - si elle en a donné une, cette liste telle quelle (version 1 de l'affichage, par défaut). Voir la question ouverte plus bas sur la version 2.
 
 Liste des coups (à droite de la grille, ou dessous sur un petit écran) : toute la résolution, comme une partie d'échecs. Les lignes sont numérotées (1., 2., …), en repartant de 1 dans chaque variante ; les étapes d'une vague dépliée sont sous-numérotées (5.1, 5.2, …).

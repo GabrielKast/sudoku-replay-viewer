@@ -47,10 +47,10 @@ describe('displayCandidates', () => {
     expect(displayCandidates(gridAt(trace, 1), 0, 2)).toEqual([]);
   });
 
-  it('follows digits placed by earlier steps', () => {
-    // (0,5): row 5,3,7; column 5,3,9; block 7,1,9,5. Once (0,2) holds 4, 4 is no longer free.
-    expect(displayCandidates(gridAt(trace, 0), 0, 5)).toEqual([2, 4, 6, 8]);
-    expect(displayCandidates(gridAt(trace, 1), 0, 5)).toEqual([2, 6, 8]);
+  it('shows nothing in an empty cell the trace gave no list, at the start or later', () => {
+    expect(displayCandidates(gridAt(trace, 0), 0, 5)).toEqual([]);
+    expect(displayCandidates(gridAt(trace, 1), 0, 5)).toEqual([]);
+    expect(displayCandidates(gridAt(trace, 0), 0, 5, true)).toEqual([]);
   });
 
   // Free digits of (0,2) are 1, 2, 4; the trace says 1, 4, 9; 9 conflicts with a placed digit.
@@ -79,9 +79,10 @@ describe('explicit candidates', () => {
     expect(displayCandidates(gridAt(trace, 2), 0, 2)).toEqual([]);
   });
 
-  it('candidateChange reports removed digits, against the computed list on first elimination', () => {
-    // Computed candidates of (0,2) are 1, 2, 4.
-    expect(candidateChange(gridAt(trace, 0), trace.steps[0]!)).toEqual({ removed: [1, 4], added: [] });
+  it('candidateChange reports removed digits, against 1 to 9 on first elimination', () => {
+    expect(candidateChange(gridAt(trace, 0), trace.steps[0]!)).toEqual({ removed: [1, 3, 4, 5, 6, 7, 8, 9], added: [] });
+    // Version 2: against the free digits of (0,2), which are 1, 2, 4.
+    expect(candidateChange(gridAt(trace, 0), trace.steps[0]!, true)).toEqual({ removed: [1, 4], added: [] });
     expect(candidateChange(gridAt(trace, 1), trace.steps[1]!)).toEqual({ removed: [2], added: [] });
   });
 

@@ -26,7 +26,7 @@ Sudoku Replay Viewer: a small, standalone web app that loads a JSON trace of a S
 - `row`/`col` are 0–8; `0` in `puzzle` means an empty cell. Order is the array order.
 - `assign` puts `value` (1–9) in a cell and clears its candidates. `type` may be omitted; it defaults to `assign`.
 - `unassign` (v1.1+, rejected in a `"1.0"` file) empties a cell (solver backtracking) and shows `candidates` in it: distinct digits 1–9, possibly empty.
-- Candidate display (« Afficher les candidats » switch, on by default), in `src/replay/candidates.ts`. A cell the trace gave no list (`Cell.candidates === null`) shows the digits absent from its row, column and block in the displayed grid. A cell with a trace-given list (`[]` means "none left") depends on the hard-coded feature switch `MASK_CONFLICTING_CANDIDATES`:
+- Candidate display (« Afficher les candidats » switch, on by default), in `src/replay/candidates.ts`. A cell the trace gave no list (`Cell.candidates === null`) shows no candidates (user decision: the starting grid holds only its given digits); for the red/green marks of its first candidate step it counts as holding 1 to 9 (version 2: its free digits). A cell with a trace-given list (`[]` means "none left") depends on the hard-coded feature switch `MASK_CONFLICTING_CANDIDATES`:
   - `false` (version 1, current default): the trace's list as is, even if a digit in it is already placed in the cell's row, column or block;
   - `true` (version 2): that list minus digits already placed in the row, column or block.
   Which one to keep is an open question listed in the README (« Questions ouvertes »); tests cover both through the `mask` parameter.
